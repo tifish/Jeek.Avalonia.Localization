@@ -1,0 +1,44 @@
+name: Publish to NuGet
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore Jeek.Avalonia.Localization.sln
+
+      - name: Build
+        run: dotnet build Jeek.Avalonia.Localization.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test Jeek.Avalonia.Localization.Tests/Jeek.Avalonia.Localization.Tests.csproj -c Release --no-build
+
+      - name: Pack
+        run: dotnet pack Jeek.Avalonia.Localization/Jeek.Avalonia.Localization.csproj -c Release --no-build -o ./artifacts
+
+      - name: NuGet login (Trusted Publishing)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: Tinyfish
+
+      - name: Push to NuGet
+        run: dotnet nuget push ./artifacts/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
