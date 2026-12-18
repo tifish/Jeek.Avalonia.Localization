@@ -23,7 +23,7 @@ public class LocalizationGeneratorTests
             + "ToString\tObject member\t对象成员\n";
 
         var result = RunGenerator(
-            [new InMemoryAdditionalText(@"C:\app\Data\Languages.tab", tab)],
+            [new InMemoryAdditionalText("/app/Data/Languages.tab", tab)],
             new Dictionary<string, string> { ["build_property.RootNamespace"] = "MyApp" }
         );
 
@@ -44,7 +44,7 @@ public class LocalizationGeneratorTests
     public void GeneratesNothing_WhenNoLocalizationAdditionalFiles()
     {
         var result = RunGenerator(
-            [new InMemoryAdditionalText(@"C:\app\Data\Other.tab", "\ten\nKey\tVal\n")],
+            [new InMemoryAdditionalText("/app/Data/Other.tab", "\ten\nKey\tVal\n")],
             new Dictionary<string, string> { ["build_property.RootNamespace"] = "MyApp" }
         );
 
@@ -66,7 +66,7 @@ public class LocalizationGeneratorTests
             + "Foo-Bar\tB\t乙\n";
 
         var result = RunGenerator(
-            [new InMemoryAdditionalText(@"C:\app\Languages.tab", tab)]
+            [new InMemoryAdditionalText("/app/Languages.tab", tab)]
         );
 
         Assert.Single(result.Diagnostics, d => d.Id == "JLOC002" && d.GetMessage().Contains("Dup"));
@@ -83,7 +83,7 @@ public class LocalizationGeneratorTests
     public void ReportsError_OnEmptyTabFile()
     {
         var result = RunGenerator(
-            [new InMemoryAdditionalText(@"C:\app\Languages.tab", "")]
+            [new InMemoryAdditionalText("/app/Languages.tab", "")]
         );
 
         var error = Assert.Single(result.Diagnostics);
@@ -108,8 +108,8 @@ public class LocalizationGeneratorTests
 
         var result = RunGenerator(
             [
-                new InMemoryAdditionalText(@"C:\app\Languages\en.json", en),
-                new InMemoryAdditionalText(@"C:\app\Languages\zh.json", zh),
+                new InMemoryAdditionalText("/app/Languages/en.json", en),
+                new InMemoryAdditionalText("/app/Languages/zh.json", zh),
             ],
             new Dictionary<string, string>
             {
@@ -135,7 +135,7 @@ public class LocalizationGeneratorTests
     public void RespectsGenerateKeysFalse()
     {
         var result = RunGenerator(
-            [new InMemoryAdditionalText(@"C:\app\Languages.tab", "\ten\nA\tB\n")],
+            [new InMemoryAdditionalText("/app/Languages.tab", "\ten\nA\tB\n")],
             new Dictionary<string, string> { ["build_property.JeekLocalizationGenerateKeys"] = "false" }
         );
 
@@ -146,7 +146,7 @@ public class LocalizationGeneratorTests
     [Fact]
     public void IncrementalCaching_ReusesOutputsWhenOnlyCSharpChanges()
     {
-        var tab = new InMemoryAdditionalText(@"C:\app\Languages.tab", "\ten\tzh\nOk\tOK\t确定\n");
+        var tab = new InMemoryAdditionalText("/app/Languages.tab", "\ten\tzh\nOk\tOK\t确定\n");
         var options = new InMemoryAnalyzerConfigOptionsProvider(
             new Dictionary<string, string> { ["build_property.RootNamespace"] = "MyApp" }
         );
