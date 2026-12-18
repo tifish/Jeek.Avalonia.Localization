@@ -1,0 +1,227 @@
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
+using Jeek.Avalonia.Localization.Generators;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
+using Xunit;
+
+namespace Jeek.Avalonia.Localization.Tests;
+
+public class LocalizationGeneratorTests
+{
+    [Fact]
+    public void GeneratesStronglyTypedKeys_FromTabFile()
+    {
+        var tab = "\ten\tzh\n"
+            + "Welcome\tWelcome to Avalonia!\t欢迎！\n"
+            + "Menu.File-Open\tOpen <File> & Edit\t打开\n"
+            + "123Start\tNumeric start\t数字开头\n"
+            + "class\tKeyword key\t关键字\n"
+            + "ToString\tObject member\t对象成员\n";
+
+        var result = RunGenerator(
+            [new InMemoryAdditionalText(@"C:\app\Data\Languages.tab", tab)],
+            new Dictionary<string, string> { ["build_property.RootNamespace"] = "MyApp" }
+        );
+
+        Assert.Empty(result.Diagnostics);
+        var generated = Assert.Single(result.GeneratedTrees).GetText().ToString();
+        Assert.Contains("namespace MyApp;", generated);
+        Assert.Contains("public static partial class LocKeys", generated);
+        Assert.Contains("/// <summary>Welcome to Avalonia!</summary>", generated);
+        Assert.Contains("public const string Welcome = \"Welcome\";", generated);
+        Assert.Contains("/// <summary>Open &lt;File&gt; &amp; Edit</summary>", generated);
+        Assert.Contains("public const string Menu_File_Open = \"Menu.File-Open\";", generated);
+        Assert.Contains("public const string _123Start = \"123Start\";", generated);
+        Assert.Contains("public const string @class = \"class\";", generated);
+        Assert.Contains("public const string ToString_ = \"ToString\";", generated);
+    }
+
+    [Fact]
+    public void GeneratesNothing_WhenNoLocalizationAdditionalFiles()
+    {
+        var result = RunGenerator(
+            [new InMemoryAdditionalText(@"C:\app\Data\Other.tab", "\ten\nKey\tVal\n")],
+            new Dictionary<string, string> { ["build_property.RootNamespace"] = "MyApp" }
+        );
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Empty(result.GeneratedTrees);
+    }
+
+    [Fact]
+    public void ReportsDuplicateMissingPlaceholderAndCollisionDiagnostics()
+    {
+        var tab = "\ten\tzh\n"
+            + "Dup\tOne\t一\n"
+            + "Dup\tTwo\t二\n"
+            + "Missing\tOnly En\t\n"
+            + "ShortRow\tOnly En\n"
+            + "FmtBad\tHello {0}, {1} items\t你好 {0}\n"
+            + "FmtOk\tTotal: {0:N2} {{literal}} {1,-4}\t总计：{1} {{字面}} {0}\n"
+            + "Foo.Bar\tA\t甲\n"
+            + "Foo-Bar\tB\t乙\n";
+
+        var result = RunGenerator(
+            [new InMemoryAdditionalText(@"C:\app\Languages.tab", tab)]
+        );
+
+        Assert.Single(result.Diagnostics, d => d.Id == "JLOC002" && d.GetMessage().Contains("Dup"));
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Id == "JLOC003"));
+        Assert.Single(result.Diagnostics, d => d.Id == "JLOC004" && d.GetMessage().Contains("FmtBad"));
+        Assert.Single(result.Diagnostics, d => d.Id == "JLOC005" && d.GetMessage().Contains("Foo-Bar"));
+
+        var generated = Assert.Single(result.GeneratedTrees).GetText().ToString();
+        Assert.Contains("public const string Foo_Bar = \"Foo.Bar\";", generated);
+        Assert.Contains("public const string Foo_Bar_2 = \"Foo-Bar\";", generated);
+    }
+
+    [Fact]
+    public void ReportsError_OnEmptyTabFile()
+    {
+        var result = RunGenerator(
+            [new InMemoryAdditionalText(@"C:\app\Languages.tab", "")]
+        );
+
+        var error = Assert.Single(result.Diagnostics);
+        Assert.Equal("JLOC001", error.Id);
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+    }
+
+    [Fact]
+    public void MergesJsonFiles_InLanguagesDirectory()
+    {
+        var en = """
+            {
+              "Hello": "Hello {0}",
+              "OnlyEn": "English only"
+            }
+            """;
+        var zh = """
+            {
+              "Hello": "你好 {0}",
+            }
+            """;
+
+        var result = RunGenerator(
+            [
+                new InMemoryAdditionalText(@"C:\app\Languages\en.json", en),
+                new InMemoryAdditionalText(@"C:\app\Languages\zh.json", zh),
+            ],
+            new Dictionary<string, string>
+            {
+                ["build_property.JeekLocalizationNamespace"] = "Custom.Ns",
+                ["build_property.JeekLocalizationClassName"] = "Strings",
+                ["build_property.JeekLocalizationAccessibility"] = "internal",
+            }
+        );
+
+        var missing = Assert.Single(result.Diagnostics);
+        Assert.Equal("JLOC003", missing.Id);
+        Assert.Contains("OnlyEn", missing.GetMessage());
+        Assert.Contains("zh", missing.GetMessage());
+
+        var generated = Assert.Single(result.GeneratedTrees).GetText().ToString();
+        Assert.Contains("namespace Custom.Ns;", generated);
+        Assert.Contains("internal static partial class Strings", generated);
+        Assert.Contains("public const string Hello = \"Hello\";", generated);
+        Assert.Contains("public const string OnlyEn = \"OnlyEn\";", generated);
+    }
+
+    [Fact]
+    public void RespectsGenerateKeysFalse()
+    {
+        var result = RunGenerator(
+            [new InMemoryAdditionalText(@"C:\app\Languages.tab", "\ten\nA\tB\n")],
+            new Dictionary<string, string> { ["build_property.JeekLocalizationGenerateKeys"] = "false" }
+        );
+
+        Assert.Empty(result.GeneratedTrees);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void IncrementalCaching_ReusesOutputsWhenOnlyCSharpChanges()
+    {
+        var tab = new InMemoryAdditionalText(@"C:\app\Languages.tab", "\ten\tzh\nOk\tOK\t确定\n");
+        var options = new InMemoryAnalyzerConfigOptionsProvider(
+            new Dictionary<string, string> { ["build_property.RootNamespace"] = "MyApp" }
+        );
+        var generator = new LocalizationKeyGenerator().AsSourceGenerator();
+        var driver = CSharpGeneratorDriver.Create(
+            generators: [generator],
+            additionalTexts: [tab],
+            optionsProvider: options,
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true)
+        );
+
+        var compilation1 = CreateCompilation("class C { int X => 1; }");
+        driver = (CSharpGeneratorDriver)driver.RunGenerators(compilation1);
+
+        var compilation2 = compilation1.AddSyntaxTrees(CSharpSyntaxTree.ParseText("class D { int Y => 2; }"));
+        driver = (CSharpGeneratorDriver)driver.RunGenerators(compilation2);
+
+        var runResult = driver.GetRunResult().Results[0];
+        Assert.All(
+            runResult.TrackedSteps[LocalizationKeyGenerator.ParseStepName].SelectMany(s => s.Outputs),
+            output => Assert.Equal(IncrementalStepRunReason.Cached, output.Reason)
+        );
+        Assert.All(
+            runResult.TrackedSteps[LocalizationKeyGenerator.ModelStepName].SelectMany(s => s.Outputs),
+            output => Assert.Equal(IncrementalStepRunReason.Cached, output.Reason)
+        );
+    }
+
+    private static GeneratorDriverRunResult RunGenerator(
+        IEnumerable<AdditionalText> additionalTexts,
+        Dictionary<string, string>? globalOptions = null)
+    {
+        var compilation = CreateCompilation("");
+        var generator = new LocalizationKeyGenerator();
+        var driver = CSharpGeneratorDriver.Create(
+            generators: [generator.AsSourceGenerator()],
+            additionalTexts: additionalTexts,
+            optionsProvider: new InMemoryAnalyzerConfigOptionsProvider(globalOptions ?? [])
+        );
+
+        return driver.RunGenerators(compilation).GetRunResult();
+    }
+
+    private static CSharpCompilation CreateCompilation(string source)
+    {
+        return CSharpCompilation.Create(
+            assemblyName: "TestAssembly",
+            syntaxTrees: string.IsNullOrEmpty(source) ? [] : [CSharpSyntaxTree.ParseText(source)],
+            references: [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
+    }
+
+    private sealed class InMemoryAdditionalText(string path, string content) : AdditionalText
+    {
+        private readonly SourceText _text = SourceText.From(content, Encoding.UTF8);
+        public override string Path { get; } = path;
+        public override SourceText GetText(CancellationToken cancellationToken = default) => _text;
+    }
+
+    private sealed class InMemoryAnalyzerConfigOptionsProvider(Dictionary<string, string> globalOptions)
+        : AnalyzerConfigOptionsProvider
+    {
+        private static readonly AnalyzerConfigOptions Empty = new DictionaryAnalyzerConfigOptions([]);
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new DictionaryAnalyzerConfigOptions(globalOptions);
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Empty;
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Empty;
+    }
+
+    private sealed class DictionaryAnalyzerConfigOptions(Dictionary<string, string> values)
+        : AnalyzerConfigOptions
+    {
+        public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
+        {
+            return values.TryGetValue(key, out value);
+        }
+    }
+}

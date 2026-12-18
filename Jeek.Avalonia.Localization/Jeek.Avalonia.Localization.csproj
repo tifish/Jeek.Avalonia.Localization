@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
-    <Version>12.1.0</Version>
+    <Version>12.2.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>
@@ -18,6 +18,7 @@
       - Switch language at runtime with culture and per-key fallback.
       - Built-in JSON (AOT-safe), TSV (Tab), and ResX localizers with stream support.
       - Simple interface, simple implementation, and dynamic XAML key binding.
+      - Incremental Roslyn source generator for strongly-typed keys and compile-time checks.
     </Description>
     <PackageTags>avalonia;localization;i18n;l10n;multilingual</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -32,6 +33,24 @@
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>
     </None>
+    <None Include="..\Jeek.Avalonia.Localization.Generators\bin\$(Configuration)\netstandard2.0\Jeek.Avalonia.Localization.Generators.dll"
+          Pack="true"
+          PackagePath="analyzers/dotnet/cs"
+          Visible="false" />
+    <None Include="buildTransitive\Jeek.Avalonia.Localization.props"
+          Pack="true"
+          PackagePath="build"
+          Visible="false" />
+    <None Include="buildTransitive\Jeek.Avalonia.Localization.props"
+          Pack="true"
+          PackagePath="buildTransitive"
+          Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Jeek.Avalonia.Localization.Generators\Jeek.Avalonia.Localization.Generators.csproj"
+                      PrivateAssets="all"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

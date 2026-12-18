@@ -11,6 +11,7 @@ Lightweight string localization library for Avalonia 12+.
 - `DisplayLanguages` (localized names) and `AvailableLanguages` (`Code`, `NativeName`, `DisplayName`).
 - `INotifyPropertyChanged` support on `BaseLocalizer` and subscription preservation across `Localizer.SetLocalizer`.
 - Thread-safe lazy loading and automatic UI-thread dispatch for XAML bindings.
+- Incremental Roslyn source generator that emits strongly-typed `LocKeys` constants and checks for duplicate keys, missing translations, and placeholder mismatches at compile time.
 
 ## Usage
 
@@ -102,6 +103,36 @@ if (Localizer.Current is BaseLocalizer baseLocalizer)
     baseLocalizer.MissingKeyBehavior = MissingKeyBehavior.ReturnKey;
 }
 ```
+
+### 5. Strongly-typed keys (optional source generator)
+
+Add `Languages.tab` or `Languages/*.json` as `AdditionalFiles` in your `.csproj`:
+
+```xml
+<ItemGroup>
+  <AdditionalFiles Include="..\bin\Data\Languages.tab" Link="Data\Languages.tab" />
+  <!-- Or JSON files: <AdditionalFiles Include="Languages\*.json" /> -->
+</ItemGroup>
+```
+
+The incremental generator (bundled inside the NuGet package) emits a `LocKeys` static class under `RootNamespace` with XML doc summaries:
+
+```csharp
+var text = Localizer.Get(LocKeys.Welcome);
+```
+
+- **Optional MSBuild properties**:
+  - `JeekLocalizationGenerateKeys` (`true` / `false`)
+  - `JeekLocalizationNamespace` (defaults to `RootNamespace`)
+  - `JeekLocalizationClassName` (defaults to `LocKeys`)
+  - `JeekLocalizationAccessibility` (`public` / `internal`)
+  - `LocalizationSource` metadata on an `AdditionalFiles` item (`true` / `false`) to explicitly include or exclude a custom filename.
+- **Compile-time diagnostics**:
+  - `JLOC001` (Error): Empty TSV file, missing language columns, or malformed JSON.
+  - `JLOC002` (Warning): Duplicate localization key.
+  - `JLOC003` (Warning): Missing translation for a language.
+  - `JLOC004` (Warning): Mismatched `string.Format` placeholders across languages.
+  - `JLOC005` (Warning): Key-to-identifier collision (resolved with numeric suffix).
 
 ## Origin
 

@@ -1,0 +1,10 @@
+<Project>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="JeekLocalizationGenerateKeys" />
+    <CompilerVisibleProperty Include="JeekLocalizationNamespace" />
+    <CompilerVisibleProperty Include="JeekLocalizationClassName" />
+    <CompilerVisibleProperty Include="JeekLocalizationAccessibility" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="LocalizationSource" />
+  </ItemGroup>
+</Project>

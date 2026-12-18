@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jeek.Avalonia.Localization.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jeek.Avalonia.Localization.Tests", "Jeek.Avalonia.Localization.Tests\Jeek.Avalonia.Localization.Tests.csproj", "{E41FBB59-DA5C-4407-B4CD-F7C6B72FD7E8}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jeek.Avalonia.Localization.Generators", "Jeek.Avalonia.Localization.Generators\Jeek.Avalonia.Localization.Generators.csproj", "{313DE540-D113-49CE-92B6-4691B75DE9DC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{E41FBB59-DA5C-4407-B4CD-F7C6B72FD7E8}.Release|x64.Build.0 = Release|Any CPU
 		{E41FBB59-DA5C-4407-B4CD-F7C6B72FD7E8}.Release|x86.ActiveCfg = Release|Any CPU
 		{E41FBB59-DA5C-4407-B4CD-F7C6B72FD7E8}.Release|x86.Build.0 = Release|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Debug|x64.Build.0 = Debug|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Debug|x86.Build.0 = Debug|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Release|x64.ActiveCfg = Release|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Release|x64.Build.0 = Release|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Release|x86.ActiveCfg = Release|Any CPU
+		{313DE540-D113-49CE-92B6-4691B75DE9DC}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
