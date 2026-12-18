@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-#:project DotNetRunCmd/DotNetRunCmd.csproj
+#:package DotNetRunCmd@2.2.1
 using System.Diagnostics;
 using static DotNetRun.Cmd;
 

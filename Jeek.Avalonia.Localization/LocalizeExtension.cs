@@ -3,34 +3,50 @@ using Avalonia;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 
 namespace Jeek.Avalonia.Localization;
 
+/// <summary>
+/// A XAML markup extension that binds a property to a localized string resolved through <see cref="Localizer"/>,
+/// automatically updating when the active language changes.
+/// </summary>
 public class LocalizeExtension : MarkupExtension
 {
     private static readonly IMultiValueConverter LocalizeKeyConverter =
         new LocalizeKeyMultiValueConverter();
 
+    private static readonly LanguageChangedObservable SharedLanguageChanged = new();
+
     private readonly string? _key;
     private readonly BindingBase? _keyBinding;
 
+    /// <summary>
+    /// Initializes a new instance for a static localization key.
+    /// </summary>
+    /// <param name="key">The localization key.</param>
     public LocalizeExtension(string key)
     {
         _key = key;
     }
 
+    /// <summary>
+    /// Initializes a new instance for a dynamically bound localization key.
+    /// </summary>
+    /// <param name="keyBinding">A binding producing the localization key.</param>
     public LocalizeExtension(BindingBase keyBinding)
     {
         _keyBinding = keyBinding;
     }
 
+    /// <inheritdoc />
     public override object ProvideValue(IServiceProvider serviceProvider)
     {
         if (_keyBinding != null)
         {
             return new MultiBinding
             {
-                Bindings = { _keyBinding, new LanguageChangedObservable().ToBinding() },
+                Bindings = { _keyBinding, SharedLanguageChanged.ToBinding() },
                 Mode = BindingMode.OneWay,
                 Converter = LocalizeKeyConverter,
             };
@@ -43,14 +59,33 @@ public class LocalizeExtension : MarkupExtension
     {
         public IDisposable Subscribe(IObserver<string> observer)
         {
-            void Publish() => observer.OnNext(Localizer.Get(key));
+            var disposed = false;
 
-            void OnLanguageChanged(object? sender, EventArgs e) => Publish();
+            void Emit()
+            {
+                if (!Volatile.Read(ref disposed))
+                    observer.OnNext(Localizer.Get(key));
+            }
 
-            Publish();
+            void OnLanguageChanged(object? sender, EventArgs e)
+            {
+                if (Volatile.Read(ref disposed))
+                    return;
+
+                if (Dispatcher.UIThread.CheckAccess())
+                    Emit();
+                else
+                    Dispatcher.UIThread.Post(Emit);
+            }
+
+            Emit();
             Localizer.LanguageChanged += OnLanguageChanged;
 
-            return new EventSubscription(() => Localizer.LanguageChanged -= OnLanguageChanged);
+            return new EventSubscription(() =>
+            {
+                Volatile.Write(ref disposed, true);
+                Localizer.LanguageChanged -= OnLanguageChanged;
+            });
         }
     }
 
@@ -60,14 +95,33 @@ public class LocalizeExtension : MarkupExtension
 
         public IDisposable Subscribe(IObserver<int> observer)
         {
-            void Publish() => observer.OnNext(_version++);
+            var disposed = false;
 
-            void OnLanguageChanged(object? sender, EventArgs e) => Publish();
+            void Emit()
+            {
+                if (!Volatile.Read(ref disposed))
+                    observer.OnNext(Interlocked.Increment(ref _version));
+            }
 
-            Publish();
+            void OnLanguageChanged(object? sender, EventArgs e)
+            {
+                if (Volatile.Read(ref disposed))
+                    return;
+
+                if (Dispatcher.UIThread.CheckAccess())
+                    Emit();
+                else
+                    Dispatcher.UIThread.Post(Emit);
+            }
+
+            Emit();
             Localizer.LanguageChanged += OnLanguageChanged;
 
-            return new EventSubscription(() => Localizer.LanguageChanged -= OnLanguageChanged);
+            return new EventSubscription(() =>
+            {
+                Volatile.Write(ref disposed, true);
+                Localizer.LanguageChanged -= OnLanguageChanged;
+            });
         }
     }
 
@@ -115,8 +169,7 @@ public class LocalizeExtension : MarkupExtension
 
         public void Dispose()
         {
-            _unsubscribe?.Invoke();
-            _unsubscribe = null;
+            Interlocked.Exchange(ref _unsubscribe, null)?.Invoke();
         }
     }
 }

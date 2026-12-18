@@ -3,23 +3,28 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <OutDir>bin</OutDir>
-    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <LangVersion>12</LangVersion>
+    <Version>12.1.0</Version>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <DebugType>embedded</DebugType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <Title>Avalonia string localization</Title>
     <Authors>Tinyfish</Authors>
     <Description>
-			Avalonia string localization support.
-			- Switch language at runtime.
-			- Customizable language file format and location.
-			- Simple interface, simple implementation.
-		</Description>
+      Avalonia string localization support.
+      - Switch language at runtime with culture and per-key fallback.
+      - Built-in JSON (AOT-safe), TSV (Tab), and ResX localizers with stream support.
+      - Simple interface, simple implementation, and dynamic XAML key binding.
+    </Description>
+    <PackageTags>avalonia;localization;i18n;l10n;multilingual</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/tifish/Jeek.Avalonia.Localization</PackageProjectUrl>
     <RepositoryUrl>https://github.com/tifish/Jeek.Avalonia.Localization</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <LangVersion>12</LangVersion>
-    <OutputPath>bin</OutputPath>
-    <Version>12.0.2</Version>
   </PropertyGroup>
 
   <ItemGroup>

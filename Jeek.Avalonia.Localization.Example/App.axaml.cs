@@ -16,7 +16,13 @@ public class App : Application
         // Set the localizer type. Default to TestLocalizer.
         // Localizer.SetLocalizer(new JsonLocalizer());
         // Localizer.SetLocalizer(new TabLocalizer());
-        Localizer.SetLocalizer(new ResXLocalizer());
+        Localizer.SetLocalizer(
+            new ResXLocalizer(
+                Assets.Resources.ResourceManager,
+                ["en", "zh"],
+                culture => Assets.Resources.Culture = culture
+            )
+        );
 
         // Set language. Default to system language.
         // Localizer.Language = "en";

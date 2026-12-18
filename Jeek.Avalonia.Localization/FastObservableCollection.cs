@@ -5,89 +5,73 @@ using System.ComponentModel;
 
 namespace Jeek.Avalonia.Localization;
 
-class FastObservableCollection<T> : ObservableCollection<T>, IFastObservableCollection
+#pragma warning disable CS0618
+internal class FastObservableCollection<T> : ObservableCollection<T>, IFastObservableCollection
+#pragma warning restore CS0618
 {
     private bool _suppressChangedEvent;
 
     public void Replace(IEnumerable<T> other)
     {
         _suppressChangedEvent = true;
+        try
+        {
+            Clear();
+            foreach (var item in other)
+                Add(item);
+        }
+        finally
+        {
+            _suppressChangedEvent = false;
+        }
 
-        Clear();
-        AddRange(other);
+        NotifyReset();
     }
 
     public void Replace(IEnumerable other)
     {
         _suppressChangedEvent = true;
-
-        Clear();
-
-        foreach (T item in other)
-            Add(item);
-
-        _suppressChangedEvent = false;
-
-        OnCollectionChanged(
-            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
-        );
-        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
-    }
-
-    public void AddRange(IEnumerable other)
-    {
-        _suppressChangedEvent = true;
-
-        foreach (var item in other)
-            if (item is T tItem)
-                Add(tItem);
-
-        _suppressChangedEvent = false;
-
-        OnCollectionChanged(
-            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
-        );
-        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
-    }
-
-    public void RemoveRange(IEnumerable other)
-    {
-        _suppressChangedEvent = true;
-
-        foreach (var item in other)
-            if (item is T tItem)
-                Remove(tItem);
-
-        _suppressChangedEvent = false;
-
-        OnCollectionChanged(
-            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
-        );
-        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
-    }
-
-    public void SortAndReplace(IEnumerable<T> other, IComparer<T> comparer)
-    {
-        List<T> values = new(other);
-        values.Sort(comparer);
-        Replace(values);
-    }
-
-    public void Sort(IComparer<T> comparer)
-    {
-        List<T> values = new(this);
-        values.Sort(comparer);
-        Replace(values);
-    }
-
-    public void Synchronize(NotifyCollectionChangedEventArgs args)
-    {
-        if (args.Action == NotifyCollectionChangedAction.Add && args.NewItems != null)
-            AddRange(args.NewItems);
-        else if (args.Action == NotifyCollectionChangedAction.Remove && args.OldItems != null)
-            RemoveRange(args.OldItems);
-        else if (args.Action == NotifyCollectionChangedAction.Reset)
+        try
+        {
             Clear();
+            foreach (T item in other)
+                Add(item);
+        }
+        finally
+        {
+            _suppressChangedEvent = false;
+        }
+
+        NotifyReset();
+    }
+
+    /// <summary>
+    /// Updates items in place when the collection size is unchanged to avoid resetting selector controls;
+    /// otherwise replaces the entire collection with a single reset notification.
+    /// </summary>
+    public void ReplaceInPlace(IReadOnlyList<T> other, IEqualityComparer<T>? comparer = null)
+    {
+        comparer ??= EqualityComparer<T>.Default;
+        if (Count != other.Count)
+        {
+            Replace(other);
+            return;
+        }
+
+        for (var i = 0; i < other.Count; i++)
+        {
+            if (!comparer.Equals(this[i], other[i]))
+                this[i] = other[i];
+        }
+    }
+
+    private void NotifyReset()
+    {
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        OnCollectionChanged(
+            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
+        );
     }
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
@@ -107,7 +91,16 @@ class FastObservableCollection<T> : ObservableCollection<T>, IFastObservableColl
     }
 }
 
+/// <summary>
+/// Internal collection replacement helper.
+/// </summary>
+[Obsolete("Internal helper; will be removed in a future major version.")]
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface IFastObservableCollection
 {
-    public void Replace(IEnumerable other);
+    /// <summary>
+    /// Replaces all items in the collection.
+    /// </summary>
+    /// <param name="other">The replacement items.</param>
+    void Replace(IEnumerable other);
 }

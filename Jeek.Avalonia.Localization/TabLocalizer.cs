@@ -2,68 +2,156 @@
 
 namespace Jeek.Avalonia.Localization;
 
-public class TabLocalizer(string tabFilePath = "") : BaseLocalizer, ILocalizer
+/// <summary>
+/// Loads localized strings from a tab-separated values (TSV) file or stream where the first row lists
+/// language codes (starting from the second column) and subsequent rows contain key-value translations.
+/// Supports per-key fallback across parent cultures and <see cref="BaseLocalizer.FallbackLanguage"/>.
+/// </summary>
+public class TabLocalizer : BaseLocalizer
 {
-    private readonly string _tabFilePath =
-        tabFilePath != ""
-            ? tabFilePath
-            : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Languages.tab");
+    private readonly string? _tabFilePath;
+    private readonly Func<Stream>? _tabStreamFactory;
 
-    private readonly Dictionary<string, string[]> _languageStrings = [];
+    private IReadOnlyDictionary<string, string[]> _languageStrings =
+        new Dictionary<string, string[]>();
+    private int[] _fallbackIndices = [];
 
-    public override void Reload()
+    /// <summary>
+    /// Initializes a new instance that loads translations from the specified TSV file.
+    /// </summary>
+    /// <param name="tabFilePath">
+    /// Path to the TSV file. Defaults to <c>Languages.tab</c> under <see cref="AppDomain.BaseDirectory"/>.
+    /// </param>
+    public TabLocalizer(string tabFilePath = "")
     {
-        _languageStrings.Clear();
-
-        if (!File.Exists(_tabFilePath))
-            throw new FileNotFoundException(_tabFilePath);
-
-        using var reader = new StreamReader(_tabFilePath, Encoding.UTF8);
-        var headerLine = reader.ReadLine();
-        if (headerLine == null)
-            throw new Exception("File is empty.");
-
-        var headers = headerLine.Split('\t');
-        _languages.Clear();
-        _languages.AddRange(headers.Skip(1).ToList());
-
-        var line = reader.ReadLine();
-        while (line != null)
-        {
-            var values = line.Split('\t');
-            _languageStrings[values[0]] = values.Skip(1).ToArray();
-
-            line = reader.ReadLine();
-        }
-
-        ValidateLanguage();
-
-        _hasLoaded = true;
-
-        UpdateDisplayLanguages();
+        _tabFilePath =
+            tabFilePath != ""
+                ? tabFilePath
+                : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Languages.tab");
     }
 
+    /// <summary>
+    /// Initializes a new instance that loads translations from a stream factory (for example, an embedded resource).
+    /// </summary>
+    /// <param name="tabStreamFactory">A factory that opens the UTF-8 encoded TSV stream.</param>
+    public TabLocalizer(Func<Stream> tabStreamFactory)
+    {
+        ArgumentNullException.ThrowIfNull(tabStreamFactory);
+        _tabStreamFactory = tabStreamFactory;
+    }
+
+    /// <inheritdoc />
+    public override void Reload()
+    {
+        lock (_syncRoot)
+        {
+            using var reader = OpenReader();
+            var headerLine = reader.ReadLine();
+            if (string.IsNullOrEmpty(headerLine))
+                throw new InvalidDataException("Language file is empty.");
+
+            var headers = headerLine.Split('\t');
+            var languages = headers.Skip(1).Select(h => h.Trim()).ToList();
+
+            var strings = new Dictionary<string, string[]>();
+            var line = reader.ReadLine();
+            while (line != null)
+            {
+                if (!string.IsNullOrWhiteSpace(line))
+                {
+                    var values = line.Split('\t');
+                    if (values.Length > 0 && !string.IsNullOrEmpty(values[0]))
+                    {
+                        var entries = new string[values.Length - 1];
+                        for (var i = 0; i < entries.Length; i++)
+                            entries[i] = NormalizeString(values[i + 1]);
+
+                        strings[values[0]] = entries;
+                    }
+                }
+
+                line = reader.ReadLine();
+            }
+
+            _languages.Clear();
+            _languages.AddRange(languages);
+            _languageStrings = strings;
+
+            ValidateLanguage();
+            RebuildFallbackIndices();
+
+            _hasLoaded = true;
+
+            UpdateDisplayLanguages();
+        }
+    }
+
+    /// <inheritdoc />
     protected override void OnLanguageChanged()
     {
         if (!_hasLoaded)
         {
             Reload();
+            return;
         }
-        else
-        {
-            ValidateLanguage();
-            UpdateDisplayLanguages();
-        }
+
+        ValidateLanguage();
+        RebuildFallbackIndices();
+        UpdateDisplayLanguages();
     }
 
+    /// <inheritdoc />
+    public override bool TryGet(string key, out string value)
+    {
+        EnsureLoaded();
+
+        var strings = _languageStrings;
+        if (strings.TryGetValue(key, out var langStrings))
+        {
+            var indices = _fallbackIndices;
+            for (var i = 0; i < indices.Length; i++)
+            {
+                var index = indices[i];
+                if (index >= 0 && index < langStrings.Length && !string.IsNullOrEmpty(langStrings[index]))
+                {
+                    value = langStrings[index];
+                    return true;
+                }
+            }
+        }
+
+        value = "";
+        return false;
+    }
+
+    /// <inheritdoc />
     public override string Get(string key)
     {
-        if (!_hasLoaded)
-            Reload();
+        return TryGet(key, out var value) ? value : HandleMissingKey(key);
+    }
 
-        if (_languageStrings.TryGetValue(key, out var langStrings))
-            return langStrings[LanguageIndex].Replace("\\n", "\n");
+    private StreamReader OpenReader()
+    {
+        if (_tabStreamFactory != null)
+            return new StreamReader(_tabStreamFactory(), Encoding.UTF8);
 
-        return $"{Language}:{key}";
+        var filePath = _tabFilePath!;
+        if (!File.Exists(filePath))
+            throw new FileNotFoundException($"No language file '{filePath}'.", filePath);
+
+        return new StreamReader(filePath, Encoding.UTF8);
+    }
+
+    private void RebuildFallbackIndices()
+    {
+        var indices = new List<int>();
+        foreach (var candidate in GetFallbackChain(_language))
+        {
+            var index = FindExactLanguageIndex(candidate);
+            if (index != -1 && !indices.Contains(index))
+                indices.Add(index);
+        }
+
+        _fallbackIndices = indices.ToArray();
     }
 }

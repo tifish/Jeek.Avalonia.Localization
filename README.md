@@ -1,64 +1,108 @@
 # Jeek.Avalonia.Localization
 
-Avalonia string localization support.
+Lightweight string localization library for Avalonia 12+.
 
-- Switch language at runtime.
-- Customizable language file format and location.
-- Simple interface, simple implementation.
+## Features
+
+- Runtime language switching with automatic XAML updates (static and dynamically bound keys).
+- Built-in localizers: `JsonLocalizer` (directory or stream, AOT-safe via `System.Text.Json` source generation), `TabLocalizer` (TSV file or stream), and `ResXLocalizer` (`ResourceManager`).
+- BCP-47 culture hierarchy and per-key fallback (for example, `zh-TW` → `zh` → `FallbackLanguage`).
+- Safe formatting (`Get(key, args)`), `TryGet`, `MissingKey` event, and `MissingKeyBehavior`.
+- `DisplayLanguages` (localized names) and `AvailableLanguages` (`Code`, `NativeName`, `DisplayName`).
+- `INotifyPropertyChanged` support on `BaseLocalizer` and subscription preservation across `Localizer.SetLocalizer`.
+- Thread-safe lazy loading and automatic UI-thread dispatch for XAML bindings.
 
 ## Usage
 
-- Json language file `Languages\en.json`:
+### 1. Prepare language files
+
+`Languages/en.json`:
 
 ```json
 {
-  "Welcome": "Welcome to Avalonia!"
+  "Welcome": "Welcome to Avalonia!",
+  "Greeting": "Hello, {0}!",
+  "en": "English",
+  "zh": "Chinese"
 }
 ```
 
-- Load language files:
+Or `Languages.tab` (tab-separated, first row lists language codes starting from column 2):
 
-```c#
-Localizer.SetLocalizer(new JsonLocalizer());
+```tsv
+	en	zh
+Welcome	Welcome to Avalonia!	欢迎使用 Avalonia！
+en	English	英语
+zh	Chinese	中文
 ```
 
-- Use localized string in .axaml:
+### 2. Configure a localizer
 
-```xaml
-<Window
-  xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-  xmlns:l="using:Jeek.Avalonia.Localization"
-  mc:Ignorable="d"
-  d:DesignWidth="800"
-  d:DesignHeight="450"
-  x:Class="Jeek.Avalonia.Localization.Example.MainWindow"
-  Title="Jeek.Avalonia.Localization.Example"
->
+```csharp
+// JSON directory (defaults to AppDomain.CurrentDomain.BaseDirectory/Languages)
+Localizer.SetLocalizer(new JsonLocalizer());
+
+// JSON from embedded resources or streams (single-file friendly)
+Localizer.SetLocalizer(new JsonLocalizer(new Dictionary<string, Func<Stream>>
+{
+    ["en"] = () => assembly.GetManifestResourceStream("MyApp.Languages.en.json")!,
+    ["zh"] = () => assembly.GetManifestResourceStream("MyApp.Languages.zh.json")!,
+}));
+
+// TSV file or stream
+Localizer.SetLocalizer(new TabLocalizer());
+
+// ResX ResourceManager
+Localizer.SetLocalizer(new ResXLocalizer(
+    Resources.ResourceManager,
+    ["en", "zh"],
+    culture => Resources.Culture = culture));
+```
+
+### 3. Use in AXAML
+
+```xml
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Jeek.Avalonia.Localization">
     <StackPanel>
-
-        <!-- Get the string with key Welcome -->
+        <!-- Static key -->
         <Label Content="{l:Localize Welcome}" />
 
+        <!-- Dynamic key binding -->
+        <Label Content="{l:Localize {Binding TitleKey}}" />
+
+        <!-- Language selector -->
+        <ComboBox ItemsSource="{x:Static l:Localizer.DisplayLanguages}"
+                  SelectedIndex="{Binding LanguageIndex}" />
     </StackPanel>
 </Window>
 ```
 
-- Switch language:
+### 4. Use in code
 
-```c#
-Localizer.Language = "en";
-```
+```csharp
+// Switch language
+Localizer.FallbackLanguage = "en";
+Localizer.Language = "zh-CN";
 
-- Get localized string in code:
+// Read and format strings
+var text = Localizer.Get("Welcome");
+var greeting = Localizer.Get("Greeting", "Alice");
+if (Localizer.TryGet("OptionalKey", out var optional)) { ... }
 
-```c#
-Localizer.Get("Welcome");
+// Reload after editing files
+Localizer.Reload();
+
+// Inspect native names via BaseLocalizer
+if (Localizer.Current is BaseLocalizer baseLocalizer)
+{
+    var items = baseLocalizer.AvailableLanguages; // Code, NativeName, DisplayName
+    baseLocalizer.MissingKey += (_, e) => Console.WriteLine($"Missing: {e.Language}:{e.Key}");
+    baseLocalizer.MissingKeyBehavior = MissingKeyBehavior.ReturnKey;
+}
 ```
 
 ## Origin
 
-- I found [Localizing using ResX | Avalonia Docs (avaloniaui.net)](https://docs.avaloniaui.net/docs/guides/implementation-guides/localizing) in Avalonia website. It's static and can't switch language at runtime.
-- Then I found this article: [Avalonia UI Framework localization | Sakya's Homepage](https://www.sakya.it/wordpress/avalonia-ui-framework-localization/), and learn much from it. Finally I created my own version, more simple and flexible.
+- Inspired by [Localizing using ResX | Avalonia Docs](https://docs.avaloniaui.net/docs/guides/implementation-guides/localizing) and [Avalonia UI Framework localization | Sakya's Homepage](https://www.sakya.it/wordpress/avalonia-ui-framework-localization/).
