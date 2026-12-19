@@ -5,7 +5,7 @@
 [![Publish to NuGet](https://github.com/tifish/Jeek.Avalonia.Localization/actions/workflows/publish.yml/badge.svg)](https://github.com/tifish/Jeek.Avalonia.Localization/actions/workflows/publish.yml)
 [![License](https://img.shields.io/github/license/tifish/Jeek.Avalonia.Localization?style=flat-square)](https://www.apache.org/licenses/LICENSE-2.0)
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](https://github.com/tifish/Jeek.Avalonia.Localization/blob/main/README.zh-CN.md)
 
 Lightweight, **Native AOT-safe** string localization library for **Avalonia 12+** with live runtime language switching, built-in **TSV / JSON / ResX** localizers, and a bundled **incremental Roslyn source generator**.
 
@@ -30,7 +30,7 @@ Targets `net8.0`+ and Avalonia `12.x` (`[12.0.0, 13.0.0)`). The incremental sour
 
 ## Features
 
-- **Live language switching**: automatic UI-thread dispatch for XAML `{l:Localize}` bindings (static and dynamically bound keys) and `Localizer.LanguageChanged`.
+- **Live language switching**: automatic UI-thread dispatch for XAML `{l:Localize}` bindings (static keys, dynamic keys, and parameterized format arguments) and `Localizer.LanguageChanged`.
 - **Three built-in localizers**: `TabLocalizer` (TSV file or stream), `JsonLocalizer` (directory or stream, AOT-safe via `System.Text.Json` source generation), and `ResXLocalizer` (`ResourceManager`).
 - **Culture & per-key fallback**: BCP-47 hierarchy (for example, `zh-TW` → `zh` → `FallbackLanguage`).
 - **Safe formatting**: `Localizer.Get(key, args)` and interpolated `Localizer.Format($"{count:N0} items")` with automatic `FormatException` recovery.
@@ -94,6 +94,20 @@ Localizer.SetLocalizer(new ResXLocalizer(
 
         <!-- Dynamic key binding -->
         <Label Content="{l:Localize {Binding TitleKey}}" />
+
+        <!-- Parameterized formatting (positional or named Arg0..Arg3, static or bound) -->
+        <Label Content="{l:Localize Greeting, {Binding UserName}}" />
+        <Label Content="{l:Localize ProgressFormat, Arg0={Binding Done}, Arg1={Binding Total}}" />
+
+        <!-- Arbitrary argument count via property-element syntax -->
+        <Label>
+            <Label.Content>
+                <l:Localize Key="ProgressFormat">
+                    <Binding Path="Done" />
+                    <Binding Path="Total" />
+                </l:Localize>
+            </Label.Content>
+        </Label>
 
         <!-- Language selector -->
         <ComboBox ItemsSource="{x:Static l:Localizer.DisplayLanguages}"

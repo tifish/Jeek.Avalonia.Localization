@@ -2,5 +2,7 @@
 DefaultFontName	Segoe UI	微软雅黑
 Welcome	Welcome to Avalonia!	欢迎使用 Avalonia！
 ClickMe	Click me!	点击我！
+Greeting	Hello, {0}!	你好，{0}！
+ProgressFormat	Completed {0} of {1}	已完成 {0} / {1}
 en	English	英文
 zh	Chinese	中文

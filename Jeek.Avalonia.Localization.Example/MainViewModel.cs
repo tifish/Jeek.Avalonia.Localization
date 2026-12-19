@@ -19,6 +19,15 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _titleKey = "Welcome";
 
+    [ObservableProperty]
+    private string _userName = "Avalonia";
+
+    [ObservableProperty]
+    private int _doneCount = 3;
+
+    [ObservableProperty]
+    private int _totalCount = 10;
+
     [RelayCommand]
     private void Welcome()
     {

@@ -19,6 +19,15 @@
                   SelectedIndex="{Binding LanguageIndex}" />
         <Label Content="{l:Localize Welcome}" />
         <Label Content="{l:Localize {Binding TitleKey}}" />
+        <Label Content="{l:Localize Greeting, {Binding UserName}}" />
+        <Label Content="{l:Localize ProgressFormat, Arg0={Binding DoneCount}, Arg1={Binding TotalCount}}" />
+        <Label>
+            <Label.Content>
+                <l:Localize Key="Greeting">
+                    <Binding Path="UserName" />
+                </l:Localize>
+            </Label.Content>
+        </Label>
         <Button Content="{Binding TitleKey}" Command="{Binding ToggleTitleKeyCommand}" />
         <Button Content="{l:Localize ClickMe}" Command="{Binding WelcomeCommand}" />
         <Label Content="{Binding WelcomeMessage}" />

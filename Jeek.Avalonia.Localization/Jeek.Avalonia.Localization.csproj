@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
-    <Version>12.3.0</Version>
+    <Version>12.4.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>
@@ -17,7 +17,7 @@
       Avalonia string localization support.
       - Switch language at runtime with culture and per-key fallback.
       - Built-in JSON (AOT-safe), TSV (Tab), and ResX localizers with stream support.
-      - Simple interface, simple implementation, and dynamic XAML key binding.
+      - Simple interface, simple implementation, dynamic XAML keys, and parameterized XAML formatting.
       - Interpolated string formatting via Format($"...") with safe fallback.
       - Incremental Roslyn source generator for strongly-typed keys and compile-time checks.
     </Description>

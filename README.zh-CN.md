@@ -30,7 +30,7 @@ dotnet add package Jeek.Avalonia.Localization
 
 ## 核心特性
 
-- **运行时热切换**：XAML 中的 `{l:Localize}` 绑定（支持静态键与动态绑定键）自动切回 UI 线程刷新，并触发 `Localizer.LanguageChanged`。
+- **运行时热切换**：XAML 中的 `{l:Localize}` 绑定（支持静态键、动态绑定键与带参格式化）自动切回 UI 线程刷新，并触发 `Localizer.LanguageChanged`。
 - **三种内置本地化器**：`TabLocalizer`（TSV 文件或流）、`JsonLocalizer`（目录或流，基于 `System.Text.Json` 源生成，AOT 安全）与 `ResXLocalizer`（`ResourceManager`）。
 - **文化层级与逐键回退**：遵循 BCP-47 回退链（例如 `zh-TW` → `zh` → `FallbackLanguage`）。
 - **安全格式化**：提供 `Localizer.Get(key, args)` 以及插值写法 `Localizer.Format($"{count:N0} items")`，内置 `FormatException` 安全兜底。
@@ -94,6 +94,20 @@ Localizer.SetLocalizer(new ResXLocalizer(
 
         <!-- 动态绑定键 -->
         <Label Content="{l:Localize {Binding TitleKey}}" />
+
+        <!-- 带参格式化（支持位置参数或 Arg0..Arg3，静态值与绑定皆可） -->
+        <Label Content="{l:Localize Greeting, {Binding UserName}}" />
+        <Label Content="{l:Localize ProgressFormat, Arg0={Binding Done}, Arg1={Binding Total}}" />
+
+        <!-- 任意数量参数（元素语法） -->
+        <Label>
+            <Label.Content>
+                <l:Localize Key="ProgressFormat">
+                    <Binding Path="Done" />
+                    <Binding Path="Total" />
+                </l:Localize>
+            </Label.Content>
+        </Label>
 
         <!-- 语言选择器 -->
         <ComboBox ItemsSource="{x:Static l:Localizer.DisplayLanguages}"

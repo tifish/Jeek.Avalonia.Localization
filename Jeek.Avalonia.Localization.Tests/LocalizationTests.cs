@@ -2,6 +2,9 @@ using System.Collections.Specialized;
 using System.Globalization;
 using System.Resources;
 using System.Text;
+using Avalonia;
+using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Xunit;
 
 namespace Jeek.Avalonia.Localization.Tests;
@@ -355,6 +358,78 @@ public class LocalizationTests
             Localizer.Language = "en";
             Assert.Equal("Hello, Alice!", Localizer.Format($"Hello, {user}!"));
             Assert.Throws<ArgumentNullException>(() => Localizer.Format(null!));
+        }
+        finally
+        {
+            Localizer.SetLocalizer(new TestLocalizer());
+        }
+    }
+
+    [Fact]
+    public void LocalizeExtension_FormatsStaticDynamicAndElementArguments()
+    {
+        var tsv = "\ten\tzh\n"
+            + "Greeting\tHello, {0}!\t你好，{0}！\n"
+            + "Progress\t{0} of {1} ({2})\t进度 {0}/{1}（{2}）\n"
+            + "AltGreeting\tHi, {0}!\t嗨，{0}！\n";
+
+        var localizer = new TabLocalizer(Utf8Stream(tsv))
+        {
+            FallbackLanguage = "en",
+            Language = "en",
+        };
+
+        try
+        {
+            Localizer.SetLocalizer(localizer);
+
+            // 1. Static key + static arguments (returns single BindingBase, updates on language switch)
+            var staticExt = new LocalizeExtension("Greeting", "Alice");
+            var staticBinding = Assert.IsAssignableFrom<BindingBase>(staticExt.ProvideValue(null!));
+            Assert.IsNotType<MultiBinding>(staticBinding);
+
+            // 2. Static key + bound & static mixed arguments via MultiBinding
+            var mixedExt = new LocalizeExtension("Progress", new Binding("Done"), 10, new Binding("Tag"));
+            var mixedMulti = Assert.IsType<MultiBinding>(mixedExt.ProvideValue(null!));
+            Assert.Equal(3, mixedMulti.Bindings.Count); // LanguageChanged + Done + Tag
+            var converter = Assert.IsAssignableFrom<IMultiValueConverter>(mixedMulti.Converter);
+
+            // UnsetValue waits gracefully instead of rendering "(unset)"
+            var pending = converter.Convert([1, AvaloniaProperty.UnsetValue, "ok"], typeof(string), null, CultureInfo.InvariantCulture);
+            Assert.Same(BindingOperations.DoNothing, pending);
+
+            // Resolved values format in active language
+            var enResult = converter.Convert([1, 3, "ok"], typeof(string), null, CultureInfo.InvariantCulture);
+            Assert.Equal("3 of 10 (ok)", enResult);
+
+            // Language switch updates output on next notification
+            Localizer.Language = "zh";
+            var zhResult = converter.Convert([2, 3, "ok"], typeof(string), null, CultureInfo.InvariantCulture);
+            Assert.Equal("进度 3/10（ok）", zhResult);
+
+            // BindingNotification with value unwraps cleanly
+            var wrapped = new BindingNotification(7);
+            var unwrappedResult = converter.Convert([2, wrapped, "done"], typeof(string), null, CultureInfo.InvariantCulture);
+            Assert.Equal("进度 7/10（done）", unwrappedResult);
+
+            // 3. Dynamic key + bound argument
+            var dynExt = new LocalizeExtension(new Binding("Key"), new Binding("Name"));
+            var dynMulti = Assert.IsType<MultiBinding>(dynExt.ProvideValue(null!));
+            Assert.Equal(3, dynMulti.Bindings.Count); // LanguageChanged + Key + Name
+            var dynConverter = Assert.IsAssignableFrom<IMultiValueConverter>(dynMulti.Converter);
+            Assert.Equal("嗨，Bob！", dynConverter.Convert([1, "AltGreeting", "Bob"], typeof(string), null, CultureInfo.InvariantCulture));
+            Localizer.Language = "en";
+            Assert.Equal("Hi, Bob!", dynConverter.Convert([2, "AltGreeting", "Bob"], typeof(string), null, CultureInfo.InvariantCulture));
+
+            // 4. Property-element Args collection syntax
+            var elemExt = new LocalizeExtension { Key = "Progress" };
+            elemExt.Args.Add(new Binding("A"));
+            elemExt.Args.Add(new Binding("B"));
+            elemExt.Args.Add("static");
+            var elemMulti = Assert.IsType<MultiBinding>(elemExt.ProvideValue(null!));
+            Assert.Equal(3, elemMulti.Bindings.Count); // LanguageChanged + A + B
+            var elemConverter = Assert.IsAssignableFrom<IMultiValueConverter>(elemMulti.Converter);
+            Assert.Equal("2 of 5 (static)", elemConverter.Convert([1, 2, 5], typeof(string), null, CultureInfo.InvariantCulture));
         }
         finally
         {
