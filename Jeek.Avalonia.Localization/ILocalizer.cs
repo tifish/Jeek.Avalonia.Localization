@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Media;
 
 namespace Jeek.Avalonia.Localization;
 
@@ -91,6 +92,36 @@ public interface ILocalizer
     string FallbackLanguage { get; set; }
 
     /// <summary>
+    /// Gets the <see cref="CultureInfo"/> corresponding to the current <see cref="Language"/>,
+    /// or <see cref="CultureInfo.InvariantCulture"/> if the language code is not a valid culture name.
+    /// </summary>
+    CultureInfo CurrentCulture
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Language))
+                return CultureInfo.InvariantCulture;
+
+            try
+            {
+                return CultureInfo.GetCultureInfo(Language);
+            }
+            catch (CultureNotFoundException)
+            {
+                return CultureInfo.InvariantCulture;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the layout <see cref="global::Avalonia.Media.FlowDirection"/> corresponding to <see cref="CurrentCulture"/>.
+    /// </summary>
+    FlowDirection FlowDirection =>
+        CurrentCulture.TextInfo.IsRightToLeft
+            ? FlowDirection.RightToLeft
+            : FlowDirection.LeftToRight;
+
+    /// <summary>
     /// Gets the localized string for the specified key.
     /// </summary>
     /// <param name="key">The localization key.</param>
@@ -130,7 +161,7 @@ public interface ILocalizer
 
         try
         {
-            return string.Format(CultureInfo.CurrentUICulture, template, args);
+            return string.Format(CurrentCulture, template, args);
         }
         catch (FormatException)
         {
@@ -153,9 +184,10 @@ public interface ILocalizer
         if (args.Length == 0)
             return template;
 
+        var culture = CurrentCulture;
         try
         {
-            return string.Format(CultureInfo.CurrentUICulture, template, args);
+            return string.Format(culture, template, args);
         }
         catch (FormatException)
         {
@@ -163,7 +195,7 @@ public interface ILocalizer
             {
                 try
                 {
-                    return string.Format(CultureInfo.CurrentUICulture, text.Format, args);
+                    return string.Format(culture, text.Format, args);
                 }
                 catch (FormatException)
                 {
@@ -211,7 +243,7 @@ public interface ILocalizer
 
         try
         {
-            return string.Format(CultureInfo.CurrentUICulture, template, formatArgs);
+            return string.Format(CurrentCulture, template, formatArgs);
         }
         catch (FormatException)
         {

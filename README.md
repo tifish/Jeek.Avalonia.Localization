@@ -30,9 +30,9 @@ Targets `net8.0`+ and Avalonia `12.x` (`[12.0.0, 13.0.0)`). The incremental sour
 
 ## Features
 
-- **Live language switching**: automatic UI-thread dispatch for XAML `{l:Localize}` bindings (static keys, dynamic keys, and parameterized format arguments) and `Localizer.LanguageChanged`.
-- **Four built-in localizers**: `TabLocalizer` (TSV file or stream), `CsvLocalizer` (RFC 4180 CSV file or stream, quoted/multiline-safe, customizable delimiter), `JsonLocalizer` (directory or stream, AOT-safe via `System.Text.Json` source generation), and `ResXLocalizer` (`ResourceManager`).
-- **Culture & per-key fallback**: BCP-47 hierarchy (for example, `zh-TW` → `zh` → `FallbackLanguage`).
+- **Live language switching**: automatic UI-thread dispatch for XAML `{l:Localize}` (static keys, dynamic keys, parameterized arguments, `StringFormat`) and `{l:FlowDirection}` (RTL layout mirroring) bindings, plus `Localizer.LanguageChanged`.
+- **Five built-in localizers**: `TabLocalizer` (TSV), `CsvLocalizer` (RFC 4180 CSV, quoted/multiline-safe, customizable delimiter), `JsonLocalizer` (flat & nested JSON objects with comments/trailing commas, AOT-safe via `JsonDocument`), `ResXLocalizer` (`ResourceManager`), and `CompositeLocalizer` (priority-layered multi-source overrides). Supports files, streams, and Avalonia `avares://` assets (`FromAsset` / `FromAssets`).
+- **Culture, RTL & per-key fallback**: BCP-47 hierarchy (for example, `zh-TW` → `zh` → `FallbackLanguage`), `Localizer.CurrentCulture`, and `Localizer.FlowDirection`.
 - **Safe formatting & plurals**: `Localizer.Get(key, args)`, interpolated `Localizer.Format($"{count:N0} items")`, and `Localizer.GetPlural(key, count)` (`.Zero` / `.One` / `.Other`) with automatic `FormatException` recovery.
 - **Language metadata & diagnostics**: `DisplayLanguages`, `AvailableLanguages` (`Code`, `NativeName`, `DisplayName`), `TryGet`, `MissingKey` event, and `MissingKeyBehavior`.
 - **Incremental source generator**: emits strongly-typed `LocKeys` constants with XML doc previews and reports duplicate keys, missing translations, and format placeholder mismatches at compile time.
@@ -61,12 +61,15 @@ en,English,英语
 zh,Chinese,中文
 ```
 
-**Option C — JSON directory (`Languages/en.json`, `Languages/zh.json`)**:
+**Option C — JSON directory (`Languages/en.json`, `Languages/zh.json`)** (supports both flat and nested objects, flattened with `.`):
 
 ```json
 {
   "Welcome": "Welcome to Avalonia!",
   "Greeting": "Hello, {0}!",
+  "Menu": {
+    "File": { "Open": "Open" }
+  },
   "en": "English",
   "zh": "Chinese"
 }
@@ -79,12 +82,19 @@ zh,Chinese,中文
 Localizer.SetLocalizer(new TabLocalizer());
 Localizer.SetLocalizer(new CsvLocalizer()); // optional custom delimiter: new CsvLocalizer(delimiter: ';')
 
-// TSV, CSV, or JSON from embedded resources / streams (single-file & Native AOT friendly)
+// From Avalonia resources (avares://) or embedded streams (single-file & Native AOT friendly)
+Localizer.SetLocalizer(TabLocalizer.FromAsset(new Uri("avares://MyApp/Assets/Languages.tab")));
+Localizer.SetLocalizer(CsvLocalizer.FromAsset(new Uri("avares://MyApp/Assets/Languages.csv")));
 Localizer.SetLocalizer(new TabLocalizer(
     () => assembly.GetManifestResourceStream("MyApp.Languages.tab")!));
 
-// JSON directory (defaults to BaseDirectory/Languages)
+// JSON directory (defaults to BaseDirectory/Languages) or Avalonia assets
 Localizer.SetLocalizer(new JsonLocalizer());
+
+// Layered / modular localizer (app overrides > control library defaults)
+Localizer.SetLocalizer(new CompositeLocalizer(
+    new TabLocalizer("AppLanguages.tab"),
+    TabLocalizer.FromAsset(new Uri("avares://MyControls/Assets/Languages.tab"))));
 
 // ResX ResourceManager
 Localizer.SetLocalizer(new ResXLocalizer(
@@ -98,10 +108,12 @@ Localizer.SetLocalizer(new ResXLocalizer(
 ```xml
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:l="using:Jeek.Avalonia.Localization">
+        xmlns:l="using:Jeek.Avalonia.Localization"
+        FlowDirection="{l:FlowDirection}">
     <StackPanel>
-        <!-- Static key -->
+        <!-- Static key & outer StringFormat -->
         <Label Content="{l:Localize Welcome}" />
+        <Label Content="{l:Localize Username, StringFormat='{}{0}:'}" />
 
         <!-- Dynamic key binding -->
         <Label Content="{l:Localize {Binding TitleKey}}" />

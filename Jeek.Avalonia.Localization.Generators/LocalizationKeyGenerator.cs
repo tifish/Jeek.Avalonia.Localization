@@ -44,7 +44,7 @@ public sealed class LocalizationKeyGenerator : IIncrementalGenerator
     internal const string ParseStepName = "JeekLocalization_Parse";
     internal const string ModelStepName = "JeekLocalization_Model";
     internal const string AxamlStepName = "JeekLocalization_Axaml";
-    internal const string GeneratorVersion = "12.6.0";
+    internal const string GeneratorVersion = "12.7.0";
 
     private static readonly HashSet<string> ReservedObjectMemberNames = new(StringComparer.Ordinal)
     {

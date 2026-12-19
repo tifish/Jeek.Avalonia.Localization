@@ -315,6 +315,61 @@ public class LocalizationGeneratorTests
         );
     }
 
+    [Fact]
+    public void NestedJson_GeneratesFlattenedKeysAndValidatesAxamlAndDiagnostics()
+    {
+        var enJson = """
+            {
+              // Nested structure with comments and trailing comma
+              "Menu": {
+                "File": {
+                  "Open": "Open {0}",
+                  "Save": "Save",
+                }
+              }
+            }
+            """;
+        var zhJson = """
+            {
+              /* Placeholder mismatch and missing key */
+              "Menu": {
+                "File": {
+                  "Open": "打开 {0} ({1})",
+                  "Save": null
+                }
+              }
+            }
+            """;
+        var axaml = """
+            <Window xmlns:l="using:Jeek.Avalonia.Localization">
+              <StackPanel>
+                <MenuItem Header="{l:Localize Menu.File.Open}" />
+                <MenuItem Header="{l:Localize Menu.File.Save, StringFormat='{}{0}:'}" />
+                <MenuItem Header="{l:Localize Menu.File.Missing}" />
+              </StackPanel>
+            </Window>
+            """;
+
+        var result = RunGenerator(
+            [
+                new InMemoryAdditionalText("/app/Languages/en.json", enJson),
+                new InMemoryAdditionalText("/app/Languages/zh.json", zhJson),
+                new InMemoryAdditionalText("/app/MainWindow.axaml", axaml),
+            ],
+            new Dictionary<string, string> { ["build_property.RootNamespace"] = "MyApp" }
+        );
+
+        var generated = result.GeneratedTrees.Single().GetText().ToString();
+        Assert.Contains("public const string Menu_File_Open = \"Menu.File.Open\";", generated);
+        Assert.Contains("public const string Menu_File_Save = \"Menu.File.Save\";", generated);
+
+        var diagIds = result.Diagnostics.Select(d => d.Id).ToList();
+        Assert.Contains("JLOC003", diagIds); // Menu.File.Save missing in zh
+        Assert.Contains("JLOC004", diagIds); // Menu.File.Open placeholder mismatch
+        var jloc006 = Assert.Single(result.Diagnostics.Where(d => d.Id == "JLOC006"));
+        Assert.Contains("Menu.File.Missing", jloc006.GetMessage());
+    }
+
     private static GeneratorDriverRunResult RunGenerator(
         IEnumerable<AdditionalText> additionalTexts,
         Dictionary<string, string>? globalOptions = null)

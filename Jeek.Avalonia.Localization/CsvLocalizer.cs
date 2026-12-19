@@ -1,4 +1,5 @@
 using System.Text;
+using Avalonia.Platform;
 
 namespace Jeek.Avalonia.Localization;
 
@@ -44,6 +45,19 @@ public class CsvLocalizer : BaseLocalizer
         ArgumentNullException.ThrowIfNull(csvStreamFactory);
         _csvStreamFactory = csvStreamFactory;
         _delimiter = delimiter;
+    }
+
+    /// <summary>
+    /// Creates a <see cref="CsvLocalizer"/> that loads a CSV file from an Avalonia resource
+    /// (<c>avares://</c> URI) via <see cref="AssetLoader.Open(Uri, Uri?)"/>.
+    /// </summary>
+    /// <param name="assetUri">The Avalonia resource URI.</param>
+    /// <param name="delimiter">Field delimiter character. Defaults to <c>','</c>.</param>
+    /// <returns>A new <see cref="CsvLocalizer"/> instance.</returns>
+    public static CsvLocalizer FromAsset(Uri assetUri, char delimiter = ',')
+    {
+        ArgumentNullException.ThrowIfNull(assetUri);
+        return new CsvLocalizer(() => AssetLoader.Open(assetUri), delimiter);
     }
 
     /// <inheritdoc />

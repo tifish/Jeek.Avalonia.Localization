@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Avalonia.Platform;
 
 namespace Jeek.Avalonia.Localization;
 
@@ -38,6 +39,18 @@ public class TabLocalizer : BaseLocalizer
     {
         ArgumentNullException.ThrowIfNull(tabStreamFactory);
         _tabStreamFactory = tabStreamFactory;
+    }
+
+    /// <summary>
+    /// Creates a <see cref="TabLocalizer"/> that loads a TSV file from an Avalonia resource
+    /// (<c>avares://</c> URI) via <see cref="AssetLoader.Open(Uri, Uri?)"/>.
+    /// </summary>
+    /// <param name="assetUri">The Avalonia resource URI.</param>
+    /// <returns>A new <see cref="TabLocalizer"/> instance.</returns>
+    public static TabLocalizer FromAsset(Uri assetUri)
+    {
+        ArgumentNullException.ThrowIfNull(assetUri);
+        return new TabLocalizer(() => AssetLoader.Open(assetUri));
     }
 
     /// <inheritdoc />

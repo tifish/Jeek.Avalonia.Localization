@@ -30,9 +30,9 @@ dotnet add package Jeek.Avalonia.Localization
 
 ## 核心特性
 
-- **运行时热切换**：XAML 中的 `{l:Localize}` 绑定（支持静态键、动态绑定键与带参格式化）自动切回 UI 线程刷新，并触发 `Localizer.LanguageChanged`。
-- **四种内置本地化器**：`TabLocalizer`（TSV 文件或流）、`CsvLocalizer`（标准 RFC 4180 CSV 文件或流，支持引号/多行单元格与自定义分隔符）、`JsonLocalizer`（目录或流，基于 `System.Text.Json` 源生成，AOT 安全）与 `ResXLocalizer`（`ResourceManager`）。
-- **文化层级与逐键回退**：遵循 BCP-47 回退链（例如 `zh-TW` → `zh` → `FallbackLanguage`）。
+- **运行时热切换**：XAML 中的 `{l:Localize}`（支持静态键、动态绑定键、带参格式化与 `StringFormat`）与 `{l:FlowDirection}`（RTL 布局镜像）自动在对应 UI 线程刷新，并触发 `Localizer.LanguageChanged`。
+- **五种内置本地化器**：`TabLocalizer`（TSV）、`CsvLocalizer`（标准 RFC 4180 CSV，支持引号/多行单元格与自定义分隔符）、`JsonLocalizer`（支持扁平与嵌套 JSON 对象、注释与尾逗号，基于 `JsonDocument` 实现 AOT 安全）、`ResXLocalizer`（`ResourceManager`）与 `CompositeLocalizer`（多源按优先级叠加覆盖）。支持文件、流及 Avalonia `avares://` 资源（`FromAsset` / `FromAssets`）。
+- **文化、RTL 与逐键回退**：遵循 BCP-47 回退链（例如 `zh-TW` → `zh` → `FallbackLanguage`），暴露 `Localizer.CurrentCulture` 与 `Localizer.FlowDirection`。
 - **安全格式化与轻量复数**：提供 `Localizer.Get(key, args)`、插值 `Localizer.Format($"{count:N0} items")` 及 `Localizer.GetPlural(key, count)`（`.Zero` / `.One` / `.Other`），内置 `FormatException` 安全兜底。
 - **语言元数据与缺失键处理**：提供 `DisplayLanguages`、`AvailableLanguages`（`Code`、`NativeName`、`DisplayName`）、`TryGet`、`MissingKey` 事件和 `MissingKeyBehavior`。
 - **增量源生成器**：编译期生成带 XML 注释预览的强类型 `LocKeys` 常量，并自动检测重复键、缺失翻译和跨语言格式化占位符不一致。
@@ -61,12 +61,15 @@ en,English,英语
 zh,Chinese,中文
 ```
 
-**方式 C — JSON 目录（`Languages/en.json`、`Languages/zh.json`）**：
+**方式 C — JSON 目录（`Languages/en.json`、`Languages/zh.json`）**（同时支持扁平与嵌套对象，嵌套键自动以 `.` 展平）：
 
 ```json
 {
   "Welcome": "Welcome to Avalonia!",
   "Greeting": "Hello, {0}!",
+  "Menu": {
+    "File": { "Open": "Open" }
+  },
   "en": "English",
   "zh": "Chinese"
 }
@@ -79,12 +82,19 @@ zh,Chinese,中文
 Localizer.SetLocalizer(new TabLocalizer());
 Localizer.SetLocalizer(new CsvLocalizer()); // 支持自定义分隔符：new CsvLocalizer(delimiter: ';')
 
-// 从嵌入资源或流加载 TSV / CSV / JSON（适合单文件与 Native AOT 发布）
+// 从 Avalonia 资源（avares://）或嵌入流加载（适合单文件与 Native AOT 发布）
+Localizer.SetLocalizer(TabLocalizer.FromAsset(new Uri("avares://MyApp/Assets/Languages.tab")));
+Localizer.SetLocalizer(CsvLocalizer.FromAsset(new Uri("avares://MyApp/Assets/Languages.csv")));
 Localizer.SetLocalizer(new TabLocalizer(
     () => assembly.GetManifestResourceStream("MyApp.Languages.tab")!));
 
-// JSON 目录（默认读取 BaseDirectory/Languages）
+// JSON 目录（默认读取 BaseDirectory/Languages）或 Avalonia 资源
 Localizer.SetLocalizer(new JsonLocalizer());
+
+// 多源分层叠加（主程序覆盖 > 控件库默认文案）
+Localizer.SetLocalizer(new CompositeLocalizer(
+    new TabLocalizer("AppLanguages.tab"),
+    TabLocalizer.FromAsset(new Uri("avares://MyControls/Assets/Languages.tab"))));
 
 // ResX ResourceManager
 Localizer.SetLocalizer(new ResXLocalizer(
@@ -98,10 +108,12 @@ Localizer.SetLocalizer(new ResXLocalizer(
 ```xml
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:l="using:Jeek.Avalonia.Localization">
+        xmlns:l="using:Jeek.Avalonia.Localization"
+        FlowDirection="{l:FlowDirection}">
     <StackPanel>
-        <!-- 静态键 -->
+        <!-- 静态键与外层 StringFormat -->
         <Label Content="{l:Localize Welcome}" />
+        <Label Content="{l:Localize Username, StringFormat='{}{0}:'}" />
 
         <!-- 动态绑定键 -->
         <Label Content="{l:Localize {Binding TitleKey}}" />

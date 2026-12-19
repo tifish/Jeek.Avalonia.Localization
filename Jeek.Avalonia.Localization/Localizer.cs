@@ -1,4 +1,6 @@
 ﻿using System.Collections.ObjectModel;
+using System.Globalization;
+using Avalonia.Media;
 
 namespace Jeek.Avalonia.Localization;
 
@@ -80,6 +82,16 @@ public static class Localizer
         get => _localizer.FallbackLanguage;
         set => _localizer.FallbackLanguage = value;
     }
+
+    /// <summary>
+    /// Gets the <see cref="CultureInfo"/> corresponding to the current <see cref="Language"/>.
+    /// </summary>
+    public static CultureInfo CurrentCulture => _localizer.CurrentCulture;
+
+    /// <summary>
+    /// Gets the layout <see cref="global::Avalonia.Media.FlowDirection"/> corresponding to <see cref="CurrentCulture"/>.
+    /// </summary>
+    public static FlowDirection FlowDirection => _localizer.FlowDirection;
 
     /// <summary>
     /// Reloads available languages and localized strings from the underlying source.

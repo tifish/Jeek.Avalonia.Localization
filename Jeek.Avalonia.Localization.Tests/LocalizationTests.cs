@@ -5,6 +5,7 @@ using System.Text;
 using Avalonia;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
+using Avalonia.Media;
 using Xunit;
 
 namespace Jeek.Avalonia.Localization.Tests;
@@ -523,6 +524,265 @@ public class LocalizationTests
         {
             Localizer.SetLocalizer(new TestLocalizer());
         }
+    }
+
+    [Fact]
+    public void JsonLocalizer_SupportsNestedObjectsCommentsAndPerKeyFallback()
+    {
+        var enJson = """
+            {
+              // App-level strings
+              "Title": "My App",
+              "Menu": {
+                "File": {
+                  "Open": "Open",
+                  "Save": "Save",
+                },
+                "Help": "Help"
+              }
+            }
+            """;
+        var zhJson = """
+            {
+              /* Partial nested override */
+              "Title": "我的应用",
+              "Menu": {
+                "File": {
+                  "Open": "打开",
+                  "Save": null
+                }
+              }
+            }
+            """;
+
+        var localizer = new JsonLocalizer(
+            new Dictionary<string, Func<Stream>>
+            {
+                ["en"] = Utf8Stream(enJson),
+                ["zh"] = Utf8Stream(zhJson),
+            }
+        )
+        {
+            FallbackLanguage = "en",
+            Language = "zh",
+        };
+
+        Assert.Equal("我的应用", localizer.Get("Title"));
+        Assert.Equal("打开", localizer.Get("Menu.File.Open"));
+        // Null and missing keys in nested JSON fall back to fallback language.
+        Assert.Equal("Save", localizer.Get("Menu.File.Save"));
+        Assert.Equal("Help", localizer.Get("Menu.Help"));
+
+        // Unsupported JSON value types throw InvalidDataException.
+        var invalidLocalizer = new JsonLocalizer(
+            new Dictionary<string, Func<Stream>>
+            {
+                ["en"] = Utf8Stream("""{"Count": 123}"""),
+            }
+        )
+        {
+            Language = "en",
+        };
+        Assert.Throws<InvalidDataException>(() => invalidLocalizer.Reload());
+    }
+
+    [Fact]
+    public void FlowDirection_And_CurrentCulture_ReflectActiveLanguageAndNotify()
+    {
+        var tsv = "\ten\tar\tzh\n"
+            + "Hello\tHello\tمرحبا\t你好\n"
+            + "en\tEnglish\tالإنجليزية\t英语\n"
+            + "ar\tArabic\tالعربية\t阿拉伯语\n"
+            + "zh\tChinese\tالصينية\t中文\n";
+
+        var localizer = new TabLocalizer(Utf8Stream(tsv))
+        {
+            FallbackLanguage = "en",
+            Language = "en",
+        };
+
+        var changedProperties = new List<string>();
+        localizer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != null)
+                changedProperties.Add(e.PropertyName);
+        };
+
+        var observedDirections = new List<FlowDirection>();
+
+        try
+        {
+            Localizer.SetLocalizer(localizer);
+            Assert.Equal("en", Localizer.CurrentCulture.TwoLetterISOLanguageName);
+            Assert.Equal(FlowDirection.LeftToRight, Localizer.FlowDirection);
+
+            var binding = new FlowDirectionExtension().ProvideValue(null!);
+            var target = new FlowDirectionTarget();
+            using var sub = target.Bind(FlowDirectionTarget.DirectionProperty, (BindingBase)binding);
+            observedDirections.Add(target.Direction);
+
+            Localizer.Language = "ar";
+            Assert.Equal("ar", Localizer.CurrentCulture.TwoLetterISOLanguageName);
+            Assert.Equal(FlowDirection.RightToLeft, Localizer.FlowDirection);
+            Assert.Equal(FlowDirection.RightToLeft, localizer.FlowDirection);
+            Assert.Equal(FlowDirection.RightToLeft, target.Direction);
+            Assert.Contains(nameof(BaseLocalizer.FlowDirection), changedProperties);
+            observedDirections.Add(target.Direction);
+
+            Localizer.Language = "zh";
+            Assert.Equal(FlowDirection.LeftToRight, Localizer.FlowDirection);
+            Assert.Equal(FlowDirection.LeftToRight, target.Direction);
+            observedDirections.Add(target.Direction);
+
+            Assert.Equal(
+                [FlowDirection.LeftToRight, FlowDirection.RightToLeft, FlowDirection.LeftToRight],
+                observedDirections
+            );
+        }
+        finally
+        {
+            Localizer.SetLocalizer(new TestLocalizer());
+        }
+    }
+
+    [Fact]
+    public void CompositeLocalizer_ResolvesInPriorityOrderAndMergesLanguages()
+    {
+        var appTsv = "\ten\tzh\n"
+            + "Title\tApp Title\t应用标题\n"
+            + "Shared\tApp Override\t应用覆盖\n"
+            + "en\tEnglish\t英语\n"
+            + "zh\tChinese\t中文\n";
+
+        var libTsv = "\ten\tzh\tja\n"
+            + "Shared\tLib Default\t库默认\tライブラリ\n"
+            + "LibOnly\tFrom Library\t来自控件库\tライブラリ専用\n"
+            + "ja\tJapanese\t日语\t日本語\n";
+
+        var composite = new CompositeLocalizer(
+            new TabLocalizer(Utf8Stream(appTsv)),
+            new TabLocalizer(Utf8Stream(libTsv))
+        )
+        {
+            FallbackLanguage = "en",
+            Language = "zh",
+        };
+
+        Assert.Equal(["en", "zh", "ja"], composite.Languages);
+        Assert.Equal("应用标题", composite.Get("Title"));
+        Assert.Equal("应用覆盖", composite.Get("Shared"));
+        Assert.Equal("来自控件库", composite.Get("LibOnly"));
+        Assert.Equal(["英语", "中文", "日语"], composite.DisplayLanguages);
+
+        composite.Language = "ja";
+        Assert.Equal("ライブラリ専用", composite.Get("LibOnly"));
+        // App override falls back to "en" when "ja" is absent in app source; still takes priority for overridden key.
+        Assert.Equal("App Title", composite.Get("Title"));
+
+        Assert.False(composite.TryGet("NonExistent", out _));
+        Assert.Equal("ja:NonExistent", composite.Get("NonExistent"));
+    }
+
+    [Fact]
+    public void LocalizeExtension_StringFormat_AppliesToStaticAndDynamicBindings()
+    {
+        var tsv = "\ten\tzh\n"
+            + "Username\tUsername\t用户名\n"
+            + "Greeting\tHello {0}\t你好 {0}\n";
+
+        var localizer = new TabLocalizer(Utf8Stream(tsv))
+        {
+            FallbackLanguage = "en",
+            Language = "en",
+        };
+
+        try
+        {
+            Localizer.SetLocalizer(localizer);
+
+            // Static key + StringFormat
+            var staticExt = new LocalizeExtension("Username") { StringFormat = "{0}:" };
+            var target1 = new StringTarget();
+            using var sub1 = target1.Bind(StringTarget.TextProperty, (BindingBase)staticExt.ProvideValue(null!));
+            Assert.Equal("Username:", target1.Text);
+
+            Localizer.Language = "zh";
+            Assert.Equal("用户名:", target1.Text);
+
+            // Static key + arg + StringFormat
+            var argExt = new LocalizeExtension("Greeting", "Alice") { StringFormat = "[{0}]" };
+            var target2 = new StringTarget();
+            using var sub2 = target2.Bind(StringTarget.TextProperty, (BindingBase)argExt.ProvideValue(null!));
+            Assert.Equal("[你好 Alice]", target2.Text);
+
+            // Dynamic key binding + StringFormat
+            var vm = new DynamicKeyVm { Key = "Username" };
+            var dynExt = new LocalizeExtension(new Binding(nameof(DynamicKeyVm.Key))) { StringFormat = "{0}:" };
+            var target3 = new StringTarget { DataContext = vm };
+            using var sub3 = target3.Bind(StringTarget.TextProperty, (BindingBase)dynExt.ProvideValue(null!));
+            Assert.Equal("用户名:", target3.Text);
+
+            Localizer.Language = "en";
+            Assert.Equal("Username:", target3.Text);
+
+            // Invalid StringFormat safely returns unformatted localized string
+            var badFmtExt = new LocalizeExtension("Username") { StringFormat = "{invalid" };
+            var target4 = new StringTarget();
+            using var sub4 = target4.Bind(StringTarget.TextProperty, (BindingBase)badFmtExt.ProvideValue(null!));
+            Assert.Equal("Username", target4.Text);
+        }
+        finally
+        {
+            Localizer.SetLocalizer(new TestLocalizer());
+        }
+    }
+
+    [Fact]
+    public void FromAsset_ValidatesNullArgumentsAndConstructsLocalizers()
+    {
+        Assert.Throws<ArgumentNullException>(() => TabLocalizer.FromAsset(null!));
+        Assert.Throws<ArgumentNullException>(() => CsvLocalizer.FromAsset(null!));
+        Assert.Throws<ArgumentNullException>(() => JsonLocalizer.FromAssets(null!));
+
+        var tab = TabLocalizer.FromAsset(new Uri("avares://TestApp/Assets/Languages.tab"));
+        var csv = CsvLocalizer.FromAsset(new Uri("avares://TestApp/Assets/Languages.csv"), delimiter: ';');
+        var json = JsonLocalizer.FromAssets(new Dictionary<string, Uri>
+        {
+            ["en"] = new Uri("avares://TestApp/Assets/Languages/en.json"),
+        });
+
+        Assert.NotNull(tab);
+        Assert.NotNull(csv);
+        Assert.NotNull(json);
+    }
+
+    private sealed class FlowDirectionTarget : AvaloniaObject
+    {
+        public static readonly StyledProperty<FlowDirection> DirectionProperty =
+            AvaloniaProperty.Register<FlowDirectionTarget, FlowDirection>(nameof(Direction));
+
+        public FlowDirection Direction
+        {
+            get => GetValue(DirectionProperty);
+            set => SetValue(DirectionProperty, value);
+        }
+    }
+
+    private sealed class StringTarget : StyledElement
+    {
+        public static readonly StyledProperty<string?> TextProperty =
+            AvaloniaProperty.Register<StringTarget, string?>(nameof(Text));
+
+        public string? Text
+        {
+            get => GetValue(TextProperty);
+            set => SetValue(TextProperty, value);
+        }
+    }
+
+    private sealed class DynamicKeyVm
+    {
+        public string Key { get; set; } = "";
     }
 
     private sealed class InMemoryResourceManager(

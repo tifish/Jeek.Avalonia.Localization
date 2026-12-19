@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Avalonia.Media;
 
 namespace Jeek.Avalonia.Localization;
 
@@ -30,6 +31,7 @@ public abstract class BaseLocalizer : ILocalizer, INotifyPropertyChanged
                 return;
 
             _fallbackLanguage = value;
+            OnFallbackLanguageChanged();
             OnPropertyChanged();
         }
     }
@@ -181,6 +183,19 @@ public abstract class BaseLocalizer : ILocalizer, INotifyPropertyChanged
     /// Gets the <see cref="CultureInfo"/> corresponding to the current <see cref="Language"/>.
     /// </summary>
     public CultureInfo CurrentCulture => ResolveCulture(_language);
+
+    /// <summary>
+    /// Gets the layout <see cref="global::Avalonia.Media.FlowDirection"/> corresponding to <see cref="CurrentCulture"/>.
+    /// </summary>
+    public FlowDirection FlowDirection =>
+        CurrentCulture.TextInfo.IsRightToLeft
+            ? FlowDirection.RightToLeft
+            : FlowDirection.LeftToRight;
+
+    /// <summary>
+    /// Called when <see cref="FallbackLanguage"/> changes.
+    /// </summary>
+    protected virtual void OnFallbackLanguageChanged() { }
 
     /// <summary>
     /// Resolves <see cref="_language"/> against <see cref="_languages"/> using exact, parent-culture,
@@ -504,6 +519,7 @@ public abstract class BaseLocalizer : ILocalizer, INotifyPropertyChanged
         OnPropertyChanged(nameof(Language));
         OnPropertyChanged(nameof(LanguageIndex));
         OnPropertyChanged(nameof(CurrentCulture));
+        OnPropertyChanged(nameof(FlowDirection));
         FireLanguageChanged();
     }
 

@@ -496,11 +496,12 @@ internal static class LocalizationParser
     }
 
     /// <summary>
-    /// Minimal zero-dependency JSON parser for flat string-to-string objects (matches JsonLocalizer).
-    /// Supports standard escapes, surrogate pairs, UTF-8 BOM, and trailing commas.
+    /// Minimal zero-dependency JSON parser for flat and nested string-to-string objects (matches JsonLocalizer).
+    /// Supports nested objects flattened with <c>.</c>, standard escapes, surrogate pairs, UTF-8 BOM, comments, and trailing commas.
     /// </summary>
     private struct SimpleJsonObjectReader(string text)
     {
+        private const int MaxDepth = 64;
         private readonly string _text = text;
         private int _pos;
         private int _line;
@@ -520,21 +521,51 @@ internal static class LocalizationParser
             if (_text.Length > 0 && _text[0] == '\uFEFF')
                 Advance();
 
-            SkipWhitespace();
-            if (!Consume('{'))
-                return Fail("Expected '{' at root of JSON object.", out error, out errorLine, out errorCol);
+            if (!TrySkipWhitespaceAndComments(out error, out errorLine, out errorCol))
+                return false;
 
-            SkipWhitespace();
+            if (!TryReadObject(entries, filePath, "", 0, out error, out errorLine, out errorCol))
+                return false;
+
+            if (!TrySkipWhitespaceAndComments(out error, out errorLine, out errorCol))
+                return false;
+
+            if (_pos != _text.Length)
+                return Fail("Unexpected trailing content after '}'.", out error, out errorLine, out errorCol);
+
+            return true;
+        }
+
+        private bool TryReadObject(
+            ImmutableArray<RawTranslationEntry>.Builder entries,
+            string filePath,
+            string prefix,
+            int depth,
+            out string error,
+            out int errorLine,
+            out int errorCol)
+        {
+            error = "";
+            errorLine = 0;
+            errorCol = 0;
+
+            if (depth > MaxDepth)
+                return Fail($"Maximum JSON nesting depth ({MaxDepth}) exceeded.", out error, out errorLine, out errorCol);
+
+            if (!Consume('{'))
+                return Fail("Expected '{' at start of JSON object.", out error, out errorLine, out errorCol);
+
+            if (!TrySkipWhitespaceAndComments(out error, out errorLine, out errorCol))
+                return false;
+
             if (Consume('}'))
-            {
-                SkipWhitespace();
-                return _pos == _text.Length
-                    || Fail("Unexpected trailing content after '}'.", out error, out errorLine, out errorCol);
-            }
+                return true;
 
             while (true)
             {
-                SkipWhitespace();
+                if (!TrySkipWhitespaceAndComments(out error, out errorLine, out errorCol))
+                    return false;
+
                 if (Peek() == '}')
                 {
                     Advance();
@@ -551,40 +582,56 @@ internal static class LocalizationParser
                 }
 
                 var keyEndCol = _col;
-                SkipWhitespace();
+                if (!TrySkipWhitespaceAndComments(out error, out errorLine, out errorCol))
+                    return false;
+
                 if (!Consume(':'))
                     return Fail("Expected ':' after property name.", out error, out errorLine, out errorCol);
 
-                SkipWhitespace();
-                string value;
-                if (Peek() == '"')
+                if (!TrySkipWhitespaceAndComments(out error, out errorLine, out errorCol))
+                    return false;
+
+                var fullKey = string.IsNullOrEmpty(prefix) ? key : prefix + "." + key;
+
+                if (Peek() == '{')
                 {
-                    if (!TryReadString(out value, out error))
-                    {
-                        errorLine = _line;
-                        errorCol = _col;
+                    if (!TryReadObject(entries, filePath, fullKey, depth + 1, out error, out errorLine, out errorCol))
                         return false;
-                    }
-                }
-                else if (TryConsumeLiteral("null"))
-                {
-                    value = "";
                 }
                 else
                 {
-                    return Fail("Expected string value.", out error, out errorLine, out errorCol);
+                    string value;
+                    if (Peek() == '"')
+                    {
+                        if (!TryReadString(out value, out error))
+                        {
+                            errorLine = _line;
+                            errorCol = _col;
+                            return false;
+                        }
+                    }
+                    else if (TryConsumeLiteral("null"))
+                    {
+                        value = "";
+                    }
+                    else
+                    {
+                        return Fail("Expected string or object value.", out error, out errorLine, out errorCol);
+                    }
+
+                    if (!string.IsNullOrEmpty(fullKey))
+                    {
+                        entries.Add(new RawTranslationEntry(
+                            fullKey,
+                            ImmutableArray.Create(value),
+                            new SourceSpanInfo(filePath, keyLine, keyStartCol, keyEndCol)
+                        ));
+                    }
                 }
 
-                if (!string.IsNullOrEmpty(key))
-                {
-                    entries.Add(new RawTranslationEntry(
-                        key,
-                        ImmutableArray.Create(value),
-                        new SourceSpanInfo(filePath, keyLine, keyStartCol, keyEndCol)
-                    ));
-                }
+                if (!TrySkipWhitespaceAndComments(out error, out errorLine, out errorCol))
+                    return false;
 
-                SkipWhitespace();
                 if (Consume(','))
                     continue;
                 if (Consume('}'))
@@ -592,10 +639,6 @@ internal static class LocalizationParser
 
                 return Fail("Expected ',' or '}' after property value.", out error, out errorLine, out errorCol);
             }
-
-            SkipWhitespace();
-            if (_pos != _text.Length)
-                return Fail("Unexpected trailing content after '}'.", out error, out errorLine, out errorCol);
 
             return true;
         }
@@ -672,10 +715,67 @@ internal static class LocalizationParser
             return false;
         }
 
-        private void SkipWhitespace()
+        private bool TrySkipWhitespaceAndComments(out string error, out int errorLine, out int errorCol)
         {
-            while (_pos < _text.Length && char.IsWhiteSpace(_text[_pos]))
-                Advance();
+            error = "";
+            errorLine = 0;
+            errorCol = 0;
+
+            while (_pos < _text.Length)
+            {
+                if (char.IsWhiteSpace(_text[_pos]))
+                {
+                    Advance();
+                    continue;
+                }
+
+                if (_text[_pos] == '/' && _pos + 1 < _text.Length)
+                {
+                    if (_text[_pos + 1] == '/')
+                    {
+                        Advance();
+                        Advance();
+                        while (_pos < _text.Length && _text[_pos] != '\n')
+                            Advance();
+                        continue;
+                    }
+
+                    if (_text[_pos + 1] == '*')
+                    {
+                        var startLine = _line;
+                        var startCol = _col;
+                        Advance();
+                        Advance();
+                        var closed = false;
+                        while (_pos + 1 < _text.Length)
+                        {
+                            if (_text[_pos] == '*' && _text[_pos + 1] == '/')
+                            {
+                                Advance();
+                                Advance();
+                                closed = true;
+                                break;
+                            }
+
+                            Advance();
+                        }
+
+                        if (!closed)
+                        {
+                            error = "Unterminated block comment.";
+                            errorLine = startLine;
+                            errorCol = startCol;
+                            return false;
+                        }
+
+                        continue;
+                    }
+                }
+
+                break;
+            }
+
+            return true;
         }
 
         private char Peek() => _pos < _text.Length ? _text[_pos] : '\0';

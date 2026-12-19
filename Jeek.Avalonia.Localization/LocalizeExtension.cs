@@ -160,6 +160,12 @@ public class LocalizeExtension : MarkupExtension
     }
 
     /// <summary>
+    /// Gets or sets an optional outer format string applied to the resolved localized text
+    /// (for example, <c>"{}{0}:"</c> in XAML to append a colon without creating a separate key).
+    /// </summary>
+    public string? StringFormat { get; set; }
+
+    /// <summary>
     /// Gets additional format arguments (static values or bindings) appended after <see cref="Arg0"/>–<see cref="Arg3"/>.
     /// Supports XAML content syntax for arbitrary argument counts.
     /// </summary>
@@ -173,10 +179,10 @@ public class LocalizeExtension : MarkupExtension
 
         if (KeyBinding == null && !HasBinding(collectedArgs))
         {
-            return new LocalizedStringObservable(Key ?? "", collectedArgs).ToBinding();
+            return new LocalizedStringObservable(Key ?? "", collectedArgs, StringFormat).ToBinding();
         }
 
-        if (KeyBinding != null && collectedArgs.Length == 0)
+        if (KeyBinding != null && collectedArgs.Length == 0 && string.IsNullOrEmpty(StringFormat))
         {
             return new MultiBinding
             {
@@ -216,7 +222,8 @@ public class LocalizeExtension : MarkupExtension
             Key ?? "",
             keyBindingIndex,
             staticSlots,
-            bindingIndices
+            bindingIndices,
+            StringFormat
         );
         return multiBinding;
     }
@@ -288,12 +295,31 @@ public class LocalizeExtension : MarkupExtension
         return true;
     }
 
-    private sealed class LocalizedStringObservable(string key, object?[]? args = null)
-        : IObservable<string>
+    private static string ApplyStringFormat(string text, string? stringFormat)
+    {
+        if (string.IsNullOrEmpty(stringFormat))
+            return text;
+
+        try
+        {
+            return string.Format(Localizer.CurrentCulture, stringFormat, text);
+        }
+        catch (FormatException)
+        {
+            return text;
+        }
+    }
+
+    private sealed class LocalizedStringObservable(
+        string key,
+        object?[]? args = null,
+        string? stringFormat = null
+    ) : IObservable<string>
     {
         public IDisposable Subscribe(IObserver<string> observer)
         {
             var disposed = false;
+            var dispatcher = Dispatcher.UIThread;
 
             void Emit()
             {
@@ -301,7 +327,7 @@ public class LocalizeExtension : MarkupExtension
                 {
                     var text =
                         args is { Length: > 0 } ? Localizer.Get(key, args) : Localizer.Get(key);
-                    observer.OnNext(text);
+                    observer.OnNext(ApplyStringFormat(text, stringFormat));
                 }
             }
 
@@ -310,10 +336,10 @@ public class LocalizeExtension : MarkupExtension
                 if (Volatile.Read(ref disposed))
                     return;
 
-                if (Dispatcher.UIThread.CheckAccess())
+                if (dispatcher.CheckAccess())
                     Emit();
                 else
-                    Dispatcher.UIThread.Post(Emit);
+                    dispatcher.Post(Emit);
             }
 
             Emit();
@@ -334,6 +360,7 @@ public class LocalizeExtension : MarkupExtension
         public IDisposable Subscribe(IObserver<int> observer)
         {
             var disposed = false;
+            var dispatcher = Dispatcher.UIThread;
 
             void Emit()
             {
@@ -346,10 +373,10 @@ public class LocalizeExtension : MarkupExtension
                 if (Volatile.Read(ref disposed))
                     return;
 
-                if (Dispatcher.UIThread.CheckAccess())
+                if (dispatcher.CheckAccess())
                     Emit();
                 else
-                    Dispatcher.UIThread.Post(Emit);
+                    dispatcher.Post(Emit);
             }
 
             Emit();
@@ -390,7 +417,8 @@ public class LocalizeExtension : MarkupExtension
         string staticKey,
         int keyBindingIndex,
         object?[] staticSlots,
-        int[] bindingIndices
+        int[] bindingIndices,
+        string? stringFormat
     ) : IMultiValueConverter
     {
         public object? Convert(
@@ -424,7 +452,7 @@ public class LocalizeExtension : MarkupExtension
             }
 
             if (bindingIndices.Length == 0)
-                return Localizer.Get(keyString);
+                return ApplyStringFormat(Localizer.Get(keyString), stringFormat);
 
             var args = new object?[bindingIndices.Length];
             for (var i = 0; i < bindingIndices.Length; i++)
@@ -448,7 +476,7 @@ public class LocalizeExtension : MarkupExtension
                 }
             }
 
-            return Localizer.Get(keyString, args);
+            return ApplyStringFormat(Localizer.Get(keyString, args), stringFormat);
         }
     }
 
