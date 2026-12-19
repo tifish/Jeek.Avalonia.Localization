@@ -27,7 +27,7 @@
     <PackageProjectUrl>https://github.com/tifish/Jeek.Avalonia.Localization</PackageProjectUrl>
     <RepositoryUrl>https://github.com/tifish/Jeek.Avalonia.Localization</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>

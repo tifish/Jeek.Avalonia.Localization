@@ -3,7 +3,7 @@
 [![NuGet Version](https://img.shields.io/nuget/v/Jeek.Avalonia.Localization?style=flat-square)](https://www.nuget.org/packages/Jeek.Avalonia.Localization)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Jeek.Avalonia.Localization?style=flat-square)](https://www.nuget.org/packages/Jeek.Avalonia.Localization)
 [![Publish to NuGet](https://github.com/tifish/Jeek.Avalonia.Localization/actions/workflows/publish.yml/badge.svg)](https://github.com/tifish/Jeek.Avalonia.Localization/actions/workflows/publish.yml)
-[![License](https://img.shields.io/github/license/tifish/Jeek.Avalonia.Localization?style=flat-square)](https://www.apache.org/licenses/LICENSE-2.0)
+[![License](https://img.shields.io/github/license/tifish/Jeek.Avalonia.Localization?style=flat-square)](https://github.com/tifish/Jeek.Avalonia.Localization/blob/main/LICENSE)
 
 English | [简体中文](https://github.com/tifish/Jeek.Avalonia.Localization/blob/main/README.zh-CN.md)
 
@@ -209,4 +209,4 @@ Tested across 9 open-source Avalonia 12 + Native AOT desktop applications:
 ## Origin & License
 
 - Inspired by [Localizing using ResX | Avalonia Docs](https://docs.avaloniaui.net/docs/guides/implementation-guides/localizing) and [Avalonia UI Framework localization | Sakya's Homepage](https://www.sakya.it/wordpress/avalonia-ui-framework-localization/).
-- Licensed under [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- Licensed under [MIT](https://github.com/tifish/Jeek.Avalonia.Localization/blob/main/LICENSE).
