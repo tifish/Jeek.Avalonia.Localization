@@ -1,23 +1,23 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using System;
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Jeek.Avalonia.Localization.Example;
 
 public partial class MainViewModel : ObservableObject
 {
-    [ObservableProperty]
-    private int _languageIndex = Localizer.LanguageIndex;
-
-    partial void OnLanguageIndexChanged(int value)
+    public MainViewModel()
     {
-        Localizer.LanguageIndex = value;
+        Localizer.LanguageChanged += OnLanguageChanged;
+        RefreshLanguageState();
     }
 
     [ObservableProperty]
-    private string _welcomeMessage = "";
+    private string _currentLanguage = Localizer.Language;
 
     [ObservableProperty]
-    private string _titleKey = "Welcome";
+    private string _statusKey = "StatusReady";
 
     [ObservableProperty]
     private string _userName = "Avalonia";
@@ -28,15 +28,57 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private int _totalCount = 10;
 
-    [RelayCommand]
-    private void Welcome()
+    public bool IsEn => string.Equals(CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+    public bool IsZh => string.Equals(CurrentLanguage, "zh", StringComparison.OrdinalIgnoreCase);
+    public bool IsJa => string.Equals(CurrentLanguage, "ja", StringComparison.OrdinalIgnoreCase);
+    public bool IsAr => string.Equals(CurrentLanguage, "ar", StringComparison.OrdinalIgnoreCase);
+
+    public string ItemsSummary => Localizer.GetPlural("Items", DoneCount);
+    public string CultureText => Localizer.CurrentCulture.Name;
+    public string FlowBadge => Localizer.FlowDirection == FlowDirection.RightToLeft ? "RTL" : "LTR";
+
+    partial void OnDoneCountChanged(int value)
     {
-        WelcomeMessage = Localizer.Get("Welcome");
+        OnPropertyChanged(nameof(ItemsSummary));
     }
 
     [RelayCommand]
-    private void ToggleTitleKey()
+    public void SetLanguage(string code)
     {
-        TitleKey = TitleKey == "Welcome" ? "ClickMe" : "Welcome";
+        Localizer.Language = code;
+    }
+
+    [RelayCommand]
+    public void ToggleStatusKey()
+    {
+        StatusKey = StatusKey == "StatusReady" ? "StatusSyncing" : "StatusReady";
+    }
+
+    [RelayCommand]
+    public void IncrementDone()
+    {
+        if (DoneCount < TotalCount)
+            DoneCount++;
+    }
+
+    [RelayCommand]
+    public void DecrementDone()
+    {
+        if (DoneCount > 0)
+            DoneCount--;
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLanguageState();
+
+    private void RefreshLanguageState()
+    {
+        CurrentLanguage = Localizer.Language;
+        OnPropertyChanged(nameof(IsEn));
+        OnPropertyChanged(nameof(IsZh));
+        OnPropertyChanged(nameof(IsJa));
+        OnPropertyChanged(nameof(IsAr));
+        OnPropertyChanged(nameof(ItemsSummary));
+        OnPropertyChanged(nameof(CultureText));
+        OnPropertyChanged(nameof(FlowBadge));
     }
 }

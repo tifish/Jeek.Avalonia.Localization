@@ -9,6 +9,8 @@ English | [简体中文](https://github.com/tifish/Jeek.Avalonia.Localization/bl
 
 Lightweight, **Native AOT-safe** string localization library for **Avalonia 12+** with live runtime language switching, built-in **TSV / CSV / JSON / ResX** localizers, and a bundled **incremental Roslyn source generator**.
 
+![Live runtime language switching, parameterized formatting, plurals, and RTL FlowDirection demo](https://raw.githubusercontent.com/tifish/Jeek.Avalonia.Localization/main/assets/demo.gif)
+
 ## Why Jeek.Avalonia.Localization?
 
 | Capability | Jeek.Avalonia.Localization | Traditional `.resx` | Framework-bound i18n |

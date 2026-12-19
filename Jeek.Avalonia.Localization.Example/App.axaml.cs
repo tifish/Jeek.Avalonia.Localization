@@ -13,19 +13,9 @@ public class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        // Set the localizer type. Default to TestLocalizer.
-        // Localizer.SetLocalizer(new JsonLocalizer());
-        // Localizer.SetLocalizer(new TabLocalizer());
-        Localizer.SetLocalizer(
-            new ResXLocalizer(
-                Assets.Resources.ResourceManager,
-                ["en", "zh"],
-                culture => Assets.Resources.Culture = culture
-            )
-        );
-
-        // Set language. Default to system language.
-        // Localizer.Language = "en";
+        // Configure any built-in localizer: TabLocalizer (TSV), CsvLocalizer, JsonLocalizer, ResXLocalizer, or CompositeLocalizer.
+        Localizer.SetLocalizer(new TabLocalizer { FallbackLanguage = "en" });
+        Localizer.Language = "en";
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.MainWindow = new MainWindow();

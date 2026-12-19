@@ -9,6 +9,8 @@
 
 面向 **Avalonia 12+** 的轻量级、**Native AOT 安全**多语言库：支持运行时热切换、内置 **TSV / CSV / JSON / ResX** 本地化器，并随包集成**增量 Roslyn 源生成器**。
 
+![运行时实时语言热切换、带参格式化、复数与 RTL 布局镜像演示](https://raw.githubusercontent.com/tifish/Jeek.Avalonia.Localization/main/assets/demo.gif)
+
 ## 为什么选择 Jeek.Avalonia.Localization？
 
 | 能力 | Jeek.Avalonia.Localization | 传统 `.resx` | 绑定框架的 i18n 库 |

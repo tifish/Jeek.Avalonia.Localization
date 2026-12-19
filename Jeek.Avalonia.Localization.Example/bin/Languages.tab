@@ -1,8 +1,20 @@
-﻿	en	zh
-DefaultFontName	Segoe UI	微软雅黑
-Welcome	Welcome to Avalonia!	欢迎使用 Avalonia！
-ClickMe	Click me!	点击我！
-Greeting	Hello, {0}!	你好，{0}！
-ProgressFormat	Completed {0} of {1}	已完成 {0} / {1}
-en	English	英文
-zh	Chinese	中文
+﻿	en	zh	ja	ar
+Subtitle	Live runtime localization · Avalonia 12 + Native AOT	运行时热切换多语言 · Avalonia 12 + Native AOT	リアルタイム多言語切替 · Avalonia 12 + Native AOT	توطين فوري أثناء التشغيل · Avalonia 12 + Native AOT
+SectionXaml	XAML Markup Extensions	XAML 标记扩展	XAML マークアップ拡張	امتدادات XAML
+SectionCode	Code API & Culture	代码 API 与文化信息	コード API とカルチャ	واجهة الكود والثقافة
+Welcome	Welcome to Avalonia!	欢迎使用 Avalonia！	Avalonia へようこそ！	مرحباً بك في Avalonia!
+StatusReady	Status: Ready to ship	状态：已就绪，可发布	状態：リリース準備完了	الحالة: جاهز للإصدار
+StatusSyncing	Status: Syncing translations…	状态：正在同步翻译……	状態：翻訳を同期中…	الحالة: جارٍ مزامنة الترجمات…
+ToggleKey	Toggle Key	切换 Key	キー切替	تبديل المفتاح
+UserLabel	User	用户	ユーザー	المستخدم
+Greeting	Hello, {0}!	你好，{0}！	こんにちは、{0} さん！	مرحباً، {0}!
+ProgressFormat	Completed {0} of {1} tasks	已完成 {0} / {1} 项任务	{1} 件中 {0} 件のタスクを完了	تم إنجاز {0} من أصل {1} مهام
+Items.Zero	No items selected	未选择任何项目	選択された項目はありません	لم يتم تحديد أي عناصر
+Items.One	{0} item selected	已选择 {0} 个项目	{0} 件の項目を選択中	تم تحديد عنصر واحد ({0})
+Items.Other	{0} items selected	已选择 {0} 个项目	{0} 件の項目を選択中	تم تحديد {0} عناصر
+CultureLabel	Culture	当前文化	カルチャ	الثقافة
+FlowLabel	Layout	布局方向	レイアウト	الاتجاه
+en	English	英语	英語	الإنجليزية
+zh	Chinese	中文	中国語	الصينية
+ja	Japanese	日语	日本語	اليابانية
+ar	Arabic	阿拉伯语	アラビア語	العربية
