@@ -1,23 +1,55 @@
 # Jeek.Avalonia.Localization
 
-Lightweight string localization library for Avalonia 12+.
+[![NuGet Version](https://img.shields.io/nuget/v/Jeek.Avalonia.Localization?style=flat-square)](https://www.nuget.org/packages/Jeek.Avalonia.Localization)
+[![NuGet Downloads](https://img.shields.io/nuget/dt/Jeek.Avalonia.Localization?style=flat-square)](https://www.nuget.org/packages/Jeek.Avalonia.Localization)
+[![Publish to NuGet](https://github.com/tifish/Jeek.Avalonia.Localization/actions/workflows/publish.yml/badge.svg)](https://github.com/tifish/Jeek.Avalonia.Localization/actions/workflows/publish.yml)
+[![License](https://img.shields.io/github/license/tifish/Jeek.Avalonia.Localization?style=flat-square)](https://www.apache.org/licenses/LICENSE-2.0)
+
+Lightweight, **Native AOT-safe** string localization library for **Avalonia 12+** with live runtime language switching, built-in **TSV / JSON / ResX** localizers, and a bundled **incremental Roslyn source generator**.
+
+## Why Jeek.Avalonia.Localization?
+
+| Capability | Jeek.Avalonia.Localization | Traditional `.resx` | Framework-bound i18n |
+| :--- | :---: | :---: | :---: |
+| Avalonia 12+ & Native AOT / Trimming safe | Yes (zero reflection) | Partial (satellite DLLs) | Varies |
+| Live XAML & code language switching | Yes | Restart / manual wrapper | Yes |
+| Single-file side-by-side TSV (`Languages.tab`) | Yes (also JSON & ResX) | Multi-file XML | Usually `.resx` or JSON |
+| Bundled incremental Source Generator (`LocKeys`) | Yes (~27ms on 1,500 keys) | `.Designer.cs` only | Separate package or none |
+| Compile-time missing translation & placeholder checks | Yes (`JLOC001–JLOC005`) | No | Rare |
+| MVVM framework dependency | None | None | ReactiveUI / Prism |
+
+## Installation
+
+```bash
+dotnet add package Jeek.Avalonia.Localization
+```
+
+Targets `net8.0`+ and Avalonia `12.x` (`[12.0.0, 13.0.0)`). The incremental source generator is bundled inside the same package with zero extra runtime dependencies.
 
 ## Features
 
-- Runtime language switching with automatic XAML updates (static and dynamically bound keys).
-- Built-in localizers: `JsonLocalizer` (directory or stream, AOT-safe via `System.Text.Json` source generation), `TabLocalizer` (TSV file or stream), and `ResXLocalizer` (`ResourceManager`).
-- BCP-47 culture hierarchy and per-key fallback (for example, `zh-TW` → `zh` → `FallbackLanguage`).
-- Safe formatting (`Get(key, args)` and `Format($"...")`), `TryGet`, `MissingKey` event, and `MissingKeyBehavior`.
-- `DisplayLanguages` (localized names) and `AvailableLanguages` (`Code`, `NativeName`, `DisplayName`).
-- `INotifyPropertyChanged` support on `BaseLocalizer` and subscription preservation across `Localizer.SetLocalizer`.
-- Thread-safe lazy loading and automatic UI-thread dispatch for XAML bindings.
-- Incremental Roslyn source generator that emits strongly-typed `LocKeys` constants and checks for duplicate keys, missing translations, and placeholder mismatches at compile time.
+- **Live language switching**: automatic UI-thread dispatch for XAML `{l:Localize}` bindings (static and dynamically bound keys) and `Localizer.LanguageChanged`.
+- **Three built-in localizers**: `TabLocalizer` (TSV file or stream), `JsonLocalizer` (directory or stream, AOT-safe via `System.Text.Json` source generation), and `ResXLocalizer` (`ResourceManager`).
+- **Culture & per-key fallback**: BCP-47 hierarchy (for example, `zh-TW` → `zh` → `FallbackLanguage`).
+- **Safe formatting**: `Localizer.Get(key, args)` and interpolated `Localizer.Format($"{count:N0} items")` with automatic `FormatException` recovery.
+- **Language metadata & diagnostics**: `DisplayLanguages`, `AvailableLanguages` (`Code`, `NativeName`, `DisplayName`), `TryGet`, `MissingKey` event, and `MissingKeyBehavior`.
+- **Incremental source generator**: emits strongly-typed `LocKeys` constants with XML doc previews and reports duplicate keys, missing translations, and format placeholder mismatches at compile time.
 
-## Usage
+## Quick Start
 
 ### 1. Prepare language files
 
-`Languages/en.json`:
+**Option A — Single-file TSV (`Languages.tab`)** (ideal for diffing, spreadsheets, and AI-assisted maintenance):
+
+```tsv
+	en	zh
+Welcome	Welcome to Avalonia!	欢迎使用 Avalonia！
+Greeting	Hello, {0}!	你好，{0}！
+en	English	英语
+zh	Chinese	中文
+```
+
+**Option B — JSON directory (`Languages/en.json`, `Languages/zh.json`)**:
 
 ```json
 {
@@ -28,30 +60,18 @@ Lightweight string localization library for Avalonia 12+.
 }
 ```
 
-Or `Languages.tab` (tab-separated, first row lists language codes starting from column 2):
-
-```tsv
-	en	zh
-Welcome	Welcome to Avalonia!	欢迎使用 Avalonia！
-en	English	英语
-zh	Chinese	中文
-```
-
 ### 2. Configure a localizer
 
 ```csharp
-// JSON directory (defaults to AppDomain.CurrentDomain.BaseDirectory/Languages)
-Localizer.SetLocalizer(new JsonLocalizer());
-
-// JSON from embedded resources or streams (single-file friendly)
-Localizer.SetLocalizer(new JsonLocalizer(new Dictionary<string, Func<Stream>>
-{
-    ["en"] = () => assembly.GetManifestResourceStream("MyApp.Languages.en.json")!,
-    ["zh"] = () => assembly.GetManifestResourceStream("MyApp.Languages.zh.json")!,
-}));
-
-// TSV file or stream
+// TSV file (defaults to AppDomain.CurrentDomain.BaseDirectory/Languages.tab)
 Localizer.SetLocalizer(new TabLocalizer());
+
+// TSV or JSON from embedded resources / streams (single-file & Native AOT friendly)
+Localizer.SetLocalizer(new TabLocalizer(
+    () => assembly.GetManifestResourceStream("MyApp.Languages.tab")!));
+
+// JSON directory (defaults to BaseDirectory/Languages)
+Localizer.SetLocalizer(new JsonLocalizer());
 
 // ResX ResourceManager
 Localizer.SetLocalizer(new ResXLocalizer(
@@ -85,18 +105,21 @@ Localizer.SetLocalizer(new ResXLocalizer(
 ```csharp
 // Switch language
 Localizer.FallbackLanguage = "en";
-Localizer.Language = "zh-CN";
+Localizer.Language = "zh-CN"; // automatically resolves zh-CN -> zh -> en
 
 // Read and format strings
 var text = Localizer.Get("Welcome");
 var greeting = Localizer.Get("Greeting", "Alice");
-var countText = Localizer.Format($"{count:N0} items"); // looks up "{0:N0} items", falls back to formatting original template
+
+// Interpolated string lookup (looks up "{0:N0} items", falls back to formatting original template)
+var countText = Localizer.Format($"{count:N0} items");
+
 if (Localizer.TryGet("OptionalKey", out var optional)) { ... }
 
-// Reload after editing files
+// Hot-reload after editing files
 Localizer.Reload();
 
-// Inspect native names via BaseLocalizer
+// Inspect native names & handle missing keys
 if (Localizer.Current is BaseLocalizer baseLocalizer)
 {
     var items = baseLocalizer.AvailableLanguages; // Code, NativeName, DisplayName
@@ -116,7 +139,7 @@ Add `Languages.tab` or `Languages/*.json` as `AdditionalFiles` in your `.csproj`
 </ItemGroup>
 ```
 
-The incremental generator (bundled inside the NuGet package) emits a `LocKeys` static class under `RootNamespace` with XML doc summaries:
+The bundled incremental generator emits `LocKeys` under `RootNamespace` with XML doc summaries:
 
 ```csharp
 var text = Localizer.Get(LocKeys.Welcome);
@@ -127,7 +150,7 @@ var text = Localizer.Get(LocKeys.Welcome);
   - `JeekLocalizationNamespace` (defaults to `RootNamespace`)
   - `JeekLocalizationClassName` (defaults to `LocKeys`)
   - `JeekLocalizationAccessibility` (`public` / `internal`)
-  - `LocalizationSource` metadata on an `AdditionalFiles` item (`true` / `false`) to explicitly include or exclude a custom filename.
+  - `LocalizationSource` metadata on `AdditionalFiles` (`true` / `false`) for custom filenames.
 - **Compile-time diagnostics**:
   - `JLOC001` (Error): Empty TSV file, missing language columns, or malformed JSON.
   - `JLOC002` (Warning): Duplicate localization key.
@@ -135,6 +158,21 @@ var text = Localizer.Get(LocKeys.Welcome);
   - `JLOC004` (Warning): Mismatched `string.Format` placeholders across languages.
   - `JLOC005` (Warning): Key-to-identifier collision (resolved with numeric suffix).
 
-## Origin
+## Used in Production
+
+Tested across 9 open-source Avalonia 12 + Native AOT desktop applications:
+
+- [JeekWindowsOptimizer](https://github.com/tifish/JeekWindowsOptimizer) — Windows optimization suite (1,500+ keys)
+- [JeekRemoteManager](https://github.com/tifish/JeekRemoteManager) — SSH / SFTP / VNC remote manager (600+ keys)
+- [JeekPhoto](https://github.com/tifish/JeekPhoto) — Home photo server & desktop browser (`JeekPhoto` + `JeekPhotoViewer`)
+- [JeekMusic](https://github.com/tifish/JeekMusic) — Local music player (embedded JSON + `Localizer.Format`)
+- [JeekEasytierManager](https://github.com/tifish/JeekEasytierManager) — EasyTier mesh GUI manager
+- [JeekTokenPlanUsage](https://github.com/tifish/JeekTokenPlanUsage) — AI token usage tray monitor
+- [JeekNoteExplorer](https://github.com/tifish/JeekNoteExplorer) — Lightweight note explorer
+- [JeekLauncher](https://github.com/tifish/JeekLauncher) — Quick app launcher
+- [Helldivers2OneKeyStratagem](https://github.com/tifish/Helldivers2OneKeyStratagem) — Stratagem macro helper
+
+## Origin & License
 
 - Inspired by [Localizing using ResX | Avalonia Docs](https://docs.avaloniaui.net/docs/guides/implementation-guides/localizing) and [Avalonia UI Framework localization | Sakya's Homepage](https://www.sakya.it/wordpress/avalonia-ui-framework-localization/).
+- Licensed under [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).

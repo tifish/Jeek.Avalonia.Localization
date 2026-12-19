@@ -18,9 +18,11 @@
       - Switch language at runtime with culture and per-key fallback.
       - Built-in JSON (AOT-safe), TSV (Tab), and ResX localizers with stream support.
       - Simple interface, simple implementation, and dynamic XAML key binding.
+      - Interpolated string formatting via Format($"...") with safe fallback.
       - Incremental Roslyn source generator for strongly-typed keys and compile-time checks.
     </Description>
-    <PackageTags>avalonia;localization;i18n;l10n;multilingual</PackageTags>
+    <PackageTags>avalonia;avaloniaui;avalonia12;localization;i18n;l10n;multilingual;nativeaot;aot;source-generator;tsv;json;resx</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/tifish/Jeek.Avalonia.Localization</PackageProjectUrl>
     <RepositoryUrl>https://github.com/tifish/Jeek.Avalonia.Localization</RepositoryUrl>
@@ -30,6 +32,10 @@
 
   <ItemGroup>
     <None Include="..\README.md">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+    <None Include="..\icon.png">
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>
     </None>
