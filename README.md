@@ -7,7 +7,7 @@ Lightweight string localization library for Avalonia 12+.
 - Runtime language switching with automatic XAML updates (static and dynamically bound keys).
 - Built-in localizers: `JsonLocalizer` (directory or stream, AOT-safe via `System.Text.Json` source generation), `TabLocalizer` (TSV file or stream), and `ResXLocalizer` (`ResourceManager`).
 - BCP-47 culture hierarchy and per-key fallback (for example, `zh-TW` → `zh` → `FallbackLanguage`).
-- Safe formatting (`Get(key, args)`), `TryGet`, `MissingKey` event, and `MissingKeyBehavior`.
+- Safe formatting (`Get(key, args)` and `Format($"...")`), `TryGet`, `MissingKey` event, and `MissingKeyBehavior`.
 - `DisplayLanguages` (localized names) and `AvailableLanguages` (`Code`, `NativeName`, `DisplayName`).
 - `INotifyPropertyChanged` support on `BaseLocalizer` and subscription preservation across `Localizer.SetLocalizer`.
 - Thread-safe lazy loading and automatic UI-thread dispatch for XAML bindings.
@@ -90,6 +90,7 @@ Localizer.Language = "zh-CN";
 // Read and format strings
 var text = Localizer.Get("Welcome");
 var greeting = Localizer.Get("Greeting", "Alice");
+var countText = Localizer.Format($"{count:N0} items"); // looks up "{0:N0} items", falls back to formatting original template
 if (Localizer.TryGet("OptionalKey", out var optional)) { ... }
 
 // Reload after editing files

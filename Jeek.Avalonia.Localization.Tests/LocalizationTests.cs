@@ -313,6 +313,55 @@ public class LocalizationTests
         }
     }
 
+    [Fact]
+    public void Format_InterpolatedString_TranslatesFallsBackAndRecovers()
+    {
+        var tsv = "\ten\tzh\n"
+            + "Hello, {0}!\tHello, {0}!\t你好，{0}！\n"
+            + "{0:N0} items\t{0:N0} items\t共 {0:N0} 项\n"
+            + "Broken {0}\tBroken {0}\t损坏 {0} {1}\n"
+            + "Plain\tPlain\t纯文本\n";
+
+        var localizer = new TabLocalizer(Utf8Stream(tsv))
+        {
+            FallbackLanguage = "en",
+            Language = "zh",
+        };
+
+        var user = "Alice";
+        var count = 1234;
+        Assert.Equal("你好，Alice！", localizer.Format($"Hello, {user}!"));
+        Assert.Equal("共 1,234 项", localizer.Format($"{count:N0} items"));
+        Assert.Equal("纯文本", localizer.Format($"Plain"));
+
+        // Broken translated template falls back to formatting the original template.
+        Assert.Equal("Broken 42", localizer.Format($"Broken {42}"));
+
+        // Missing template falls back to formatting the original interpolated string and raises MissingKey.
+        string? missedKey = null;
+        localizer.MissingKey += (_, e) => missedKey = e.Key;
+        Assert.Equal("Missing 99", localizer.Format($"Missing {99}"));
+        Assert.Equal("Missing {0}", missedKey);
+
+        // MissingKey handler can supply a custom fallback template.
+        localizer.MissingKey += (_, e) => e.FallbackValue = "Custom: {0}";
+        Assert.Equal("Custom: 99", localizer.Format($"Missing {99}"));
+
+        // Static Localizer.Format delegates to active localizer.
+        try
+        {
+            Localizer.SetLocalizer(localizer);
+            Assert.Equal("你好，Alice！", Localizer.Format($"Hello, {user}!"));
+            Localizer.Language = "en";
+            Assert.Equal("Hello, Alice!", Localizer.Format($"Hello, {user}!"));
+            Assert.Throws<ArgumentNullException>(() => Localizer.Format(null!));
+        }
+        finally
+        {
+            Localizer.SetLocalizer(new TestLocalizer());
+        }
+    }
+
     private sealed class InMemoryResourceManager(
         Dictionary<string, Dictionary<string, string>> resources
     ) : ResourceManager

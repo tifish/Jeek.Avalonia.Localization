@@ -122,6 +122,17 @@ public static class Localizer
     }
 
     /// <summary>
+    /// Resolves the format template of an interpolated string as a localization key and formats it with its arguments.
+    /// If the key is not found, falls back to formatting the original interpolated template.
+    /// </summary>
+    /// <param name="text">The interpolated string whose <see cref="FormattableString.Format"/> is used as the lookup key.</param>
+    /// <returns>The formatted localized string.</returns>
+    public static string Format(FormattableString text)
+    {
+        return _localizer.Format(text);
+    }
+
+    /// <summary>
     /// Occurs when the active language changes or when a new localizer is installed via <see cref="SetLocalizer"/>.
     /// </summary>
     public static event EventHandler? LanguageChanged

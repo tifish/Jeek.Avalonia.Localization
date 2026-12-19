@@ -378,6 +378,58 @@ public abstract class BaseLocalizer : ILocalizer, INotifyPropertyChanged
     }
 
     /// <inheritdoc />
+    public virtual string Format(FormattableString text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        string template;
+        if (TryGet(text.Format, out var localized))
+        {
+            template = localized;
+        }
+        else
+        {
+            var handler = MissingKey;
+            if (handler != null)
+            {
+                var eventArgs = new MissingKeyEventArgs(_language, text.Format);
+                handler(this, eventArgs);
+                template = eventArgs.FallbackValue ?? text.Format;
+            }
+            else
+            {
+                template = text.Format;
+            }
+        }
+
+        var args = text.GetArguments();
+        if (args.Length == 0)
+            return template;
+
+        var culture = CurrentCulture;
+        try
+        {
+            return string.Format(culture, template, args);
+        }
+        catch (FormatException)
+        {
+            if (!string.Equals(template, text.Format, StringComparison.Ordinal))
+            {
+                try
+                {
+                    return string.Format(culture, text.Format, args);
+                }
+                catch (FormatException)
+                {
+                    return template;
+                }
+            }
+
+            return template;
+        }
+    }
+
+    /// <inheritdoc />
     public event EventHandler? LanguageChanged;
 
     /// <summary>

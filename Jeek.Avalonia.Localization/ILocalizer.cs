@@ -139,6 +139,43 @@ public interface ILocalizer
     }
 
     /// <summary>
+    /// Resolves the format template of an interpolated string as a localization key and formats it with its arguments.
+    /// If the key is not found, falls back to formatting the original interpolated template.
+    /// </summary>
+    /// <param name="text">The interpolated string whose <see cref="FormattableString.Format"/> is used as the lookup key.</param>
+    /// <returns>The formatted localized string, or the formatted original template if not found or invalid.</returns>
+    string Format(FormattableString text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var template = TryGet(text.Format, out var localized) ? localized : text.Format;
+        var args = text.GetArguments();
+        if (args.Length == 0)
+            return template;
+
+        try
+        {
+            return string.Format(CultureInfo.CurrentUICulture, template, args);
+        }
+        catch (FormatException)
+        {
+            if (!string.Equals(template, text.Format, StringComparison.Ordinal))
+            {
+                try
+                {
+                    return string.Format(CultureInfo.CurrentUICulture, text.Format, args);
+                }
+                catch (FormatException)
+                {
+                    return template;
+                }
+            }
+
+            return template;
+        }
+    }
+
+    /// <summary>
     /// Occurs when the active language changes.
     /// </summary>
     event EventHandler? LanguageChanged;
