@@ -8,7 +8,7 @@
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
-    <Version>12.5.0</Version>
+    <Version>12.6.0</Version>
     <NoWarn>$(NoWarn);RS2008</NoWarn>
   </PropertyGroup>
 

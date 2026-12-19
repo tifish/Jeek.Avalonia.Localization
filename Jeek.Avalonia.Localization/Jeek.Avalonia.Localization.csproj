@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
-    <Version>12.5.0</Version>
+    <Version>12.6.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>
@@ -48,6 +48,14 @@
           PackagePath="build"
           Visible="false" />
     <None Include="buildTransitive\Jeek.Avalonia.Localization.props"
+          Pack="true"
+          PackagePath="buildTransitive"
+          Visible="false" />
+    <None Include="buildTransitive\Jeek.Avalonia.Localization.targets"
+          Pack="true"
+          PackagePath="build"
+          Visible="false" />
+    <None Include="buildTransitive\Jeek.Avalonia.Localization.targets"
           Pack="true"
           PackagePath="buildTransitive"
           Visible="false" />

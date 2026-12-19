@@ -5,6 +5,8 @@
     <CompilerVisibleProperty Include="JeekLocalizationNamespace" />
     <CompilerVisibleProperty Include="JeekLocalizationClassName" />
     <CompilerVisibleProperty Include="JeekLocalizationAccessibility" />
+    <CompilerVisibleProperty Include="JeekLocalizationValidateXaml" />
+    <CompilerVisibleProperty Include="JeekLocalizationCsvDelimiter" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="LocalizationSource" />
   </ItemGroup>
 </Project>

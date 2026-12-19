@@ -1,0 +1,13 @@
+<Project>
+  <Target Name="_JeekLocalizationIncludeAxamlForValidation"
+          BeforeTargets="CoreCompile;GenerateMSBuildEditorConfigFileCore"
+          Condition="'$(JeekLocalizationValidateXaml)' != 'false'">
+    <ItemGroup>
+      <_JeekLocAxamlCandidate Include="@(AvaloniaXaml)" />
+      <_JeekLocAxamlCandidate Include="@(None)" Condition="'%(Extension)' == '.axaml'" />
+      <AdditionalFiles Include="@(_JeekLocAxamlCandidate->Distinct())"
+                       Exclude="@(AdditionalFiles)"
+                       Condition="Exists('%(FullPath)')" />
+    </ItemGroup>
+  </Target>
+</Project>

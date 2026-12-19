@@ -17,7 +17,7 @@
 | XAML 与代码运行时热切换 | 支持 | 需重启或手动封装 | 支持 |
 | 单文件多列对照 TSV / CSV（`Languages.tab` / `.csv`） | 支持（同时支持 JSON 与 ResX） | 多份 XML | 通常仅 `.resx` 或 JSON |
 | 内置增量源生成器（`LocKeys`） | 支持（1,500+ 键冷生成 ~27ms） | 仅 `.Designer.cs` | 需额外安装包或不支持 |
-| 编译期缺翻译与占位符一致性检查 | 支持（`JLOC001–JLOC005`） | 无 | 少见 |
+| 编译期缺翻译、占位符与 AXAML 键检查 | 支持（`JLOC001–JLOC006`） | 无 | 少见 |
 | MVVM 框架依赖 | 无 | 无 | ReactiveUI / Prism |
 
 ## 安装
@@ -33,7 +33,7 @@ dotnet add package Jeek.Avalonia.Localization
 - **运行时热切换**：XAML 中的 `{l:Localize}` 绑定（支持静态键、动态绑定键与带参格式化）自动切回 UI 线程刷新，并触发 `Localizer.LanguageChanged`。
 - **四种内置本地化器**：`TabLocalizer`（TSV 文件或流）、`CsvLocalizer`（标准 RFC 4180 CSV 文件或流，支持引号/多行单元格与自定义分隔符）、`JsonLocalizer`（目录或流，基于 `System.Text.Json` 源生成，AOT 安全）与 `ResXLocalizer`（`ResourceManager`）。
 - **文化层级与逐键回退**：遵循 BCP-47 回退链（例如 `zh-TW` → `zh` → `FallbackLanguage`）。
-- **安全格式化**：提供 `Localizer.Get(key, args)` 以及插值写法 `Localizer.Format($"{count:N0} items")`，内置 `FormatException` 安全兜底。
+- **安全格式化与轻量复数**：提供 `Localizer.Get(key, args)`、插值 `Localizer.Format($"{count:N0} items")` 及 `Localizer.GetPlural(key, count)`（`.Zero` / `.One` / `.Other`），内置 `FormatException` 安全兜底。
 - **语言元数据与缺失键处理**：提供 `DisplayLanguages`、`AvailableLanguages`（`Code`、`NativeName`、`DisplayName`）、`TryGet`、`MissingKey` 事件和 `MissingKeyBehavior`。
 - **增量源生成器**：编译期生成带 XML 注释预览的强类型 `LocKeys` 常量，并自动检测重复键、缺失翻译和跨语言格式化占位符不一致。
 
@@ -141,6 +141,9 @@ var greeting = Localizer.Get("Greeting", "Alice");
 // 插值模板查表（以 "{0:N0} items" 为键查表，未命中时回退格式化原模板）
 var countText = Localizer.Format($"{count:N0} items");
 
+// 轻量复数辅助（依次解析 Item.Zero / Item.One / Item.Other -> Item，并将 count 作为 {0} 传入）
+var pluralText = Localizer.GetPlural("Item", count);
+
 if (Localizer.TryGet("OptionalKey", out var optional)) { ... }
 
 // 修改语言文件后热重载
@@ -178,13 +181,16 @@ var text = Localizer.Get(LocKeys.Welcome);
   - `JeekLocalizationNamespace`（默认取 `RootNamespace`）
   - `JeekLocalizationClassName`（默认 `LocKeys`）
   - `JeekLocalizationAccessibility`（`public` / `internal`）
+  - `JeekLocalizationValidateXaml`（`true` / `false`，自动校验 `.axaml` 中的静态 `{l:Localize Key}`）
+  - `JeekLocalizationCsvDelimiter`（默认 `,`，例如 `;`）
   - `AdditionalFiles` 的 `LocalizationSource` 元数据（`true` / `false`），用于显式包含或排除自定义文件名。
 - **编译期诊断**：
-  - `JLOC001`（Error）：TSV 文件为空、缺少语言列头或 JSON 语法错误。
+  - `JLOC001`（Error）：TSV/CSV 文件为空、缺少语言列头或 CSV/JSON 语法错误。
   - `JLOC002`（Warning）：重复的本地化键。
   - `JLOC003`（Warning）：某语言缺少翻译。
   - `JLOC004`（Warning）：同一键在不同语言间的 `string.Format` 占位符不一致。
   - `JLOC005`（Warning）：键转换为 C# 标识符时发生冲突（自动追加数字后缀）。
+  - `JLOC006`（Warning）：`.axaml` 中引用的静态本地化键在语言文件中不存在。
 
 ## 生产实践
 

@@ -51,6 +51,15 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true
     );
+
+    public static readonly DiagnosticDescriptor MissingXamlKey = new(
+        id: "JLOC006",
+        title: "Missing localization key in AXAML",
+        messageFormat: "Localization key '{0}' referenced in AXAML was not found in localization sources",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true
+    );
 }
 
 internal readonly record struct SourceSpanInfo(string FilePath, int Line, int StartColumn, int EndColumn)
@@ -87,6 +96,7 @@ internal readonly record struct DiagnosticInfo(
             "JLOC003" => Diagnostics.MissingTranslation,
             "JLOC004" => Diagnostics.MismatchedPlaceholders,
             "JLOC005" => Diagnostics.IdentifierCollision,
+            "JLOC006" => Diagnostics.MissingXamlKey,
             _ => Diagnostics.InvalidFile,
         };
 

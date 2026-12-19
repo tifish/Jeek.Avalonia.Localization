@@ -10,7 +10,9 @@ internal readonly record struct GeneratorOptions(
     bool Enabled,
     string Namespace,
     string ClassName,
-    string Accessibility
+    string Accessibility,
+    bool ValidateXaml,
+    char CsvDelimiter
 );
 
 internal readonly record struct RawAdditionalFile(
@@ -41,7 +43,8 @@ public sealed class LocalizationKeyGenerator : IIncrementalGenerator
 {
     internal const string ParseStepName = "JeekLocalization_Parse";
     internal const string ModelStepName = "JeekLocalization_Model";
-    internal const string GeneratorVersion = "12.5.0";
+    internal const string AxamlStepName = "JeekLocalization_Axaml";
+    internal const string GeneratorVersion = "12.6.0";
 
     private static readonly HashSet<string> ReservedObjectMemberNames = new(StringComparer.Ordinal)
     {
@@ -98,8 +101,24 @@ public sealed class LocalizationKeyGenerator : IIncrementalGenerator
                     accessibility = "internal";
                 }
 
-                return new GeneratorOptions(enabled, finalNamespace, className, accessibility);
+                var validateXaml = true;
+                if (global.TryGetValue("build_property.JeekLocalizationValidateXaml", out var validateRaw)
+                    && string.Equals(validateRaw.Trim(), "false", StringComparison.OrdinalIgnoreCase))
+                {
+                    validateXaml = false;
+                }
+
+                var csvDelimiter = ',';
+                if (global.TryGetValue("build_property.JeekLocalizationCsvDelimiter", out var delimRaw)
+                    && !string.IsNullOrEmpty(delimRaw))
+                {
+                    csvDelimiter = delimRaw == "\\t" ? '\t' : delimRaw[0];
+                }
+
+                return new GeneratorOptions(enabled, finalNamespace, className, accessibility, validateXaml, csvDelimiter);
             });
+
+        var csvDelimiterProvider = optionsProvider.Select(static (o, _) => o.CsvDelimiter);
 
         var parsedFilesProvider = context.AdditionalTextsProvider
             .Combine(context.AnalyzerConfigOptionsProvider)
@@ -113,13 +132,15 @@ public sealed class LocalizationKeyGenerator : IIncrementalGenerator
                 return new RawAdditionalFile(pair.Left.Path, text);
             })
             .Where(static item => item.HasValue)
-            .Select(static (item, _) =>
+            .Combine(csvDelimiterProvider)
+            .Select(static (pair, _) =>
             {
-                var file = item!.Value;
+                var file = pair.Left!.Value;
+                var csvDelimiter = pair.Right;
                 if (file.Path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                     return LocalizationParser.ParseJson(file.Path, file.Content);
                 if (file.Path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
-                    return LocalizationParser.ParseCsv(file.Path, file.Content);
+                    return LocalizationParser.ParseCsv(file.Path, file.Content, csvDelimiter);
                 return LocalizationParser.ParseTab(file.Path, file.Content);
             })
             .WithTrackingName(ParseStepName);
@@ -142,6 +163,62 @@ public sealed class LocalizationKeyGenerator : IIncrementalGenerator
             var source = EmitSource(model, options);
             spc.AddSource($"{options.ClassName}.g.cs", source);
         });
+
+        var axamlFilesProvider = context.AdditionalTextsProvider
+            .Where(static text => text.Path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
+            .Select(static (text, ct) =>
+            {
+                var content = text.GetText(ct)?.ToString();
+                if (content == null)
+                    return default(RawAdditionalFile?);
+
+                return new RawAdditionalFile(text.Path, content);
+            })
+            .Where(static item => item.HasValue)
+            .Select(static (item, _) => AxamlKeyScanner.Scan(item!.Value.Path, item.Value.Content))
+            .WithTrackingName(AxamlStepName);
+
+        var knownKeysProvider = combinedProvider.Select(static (model, _) =>
+        {
+            if (!model.HasSources)
+                return (HasSources: false, Keys: EquatableArray<string>.Empty);
+
+            var builder = ImmutableArray.CreateBuilder<string>(model.Keys.Length);
+            foreach (var entry in model.Keys)
+                builder.Add(entry.Key);
+
+            return (HasSources: true, Keys: new EquatableArray<string>(builder.ToImmutable()));
+        });
+
+        var validateXamlProvider = optionsProvider.Select(static (o, _) => o.Enabled && o.ValidateXaml);
+
+        context.RegisterSourceOutput(
+            knownKeysProvider.Combine(axamlFilesProvider.Collect()).Combine(validateXamlProvider),
+            static (spc, triple) =>
+            {
+                var ((known, axamlFiles), shouldValidate) = triple;
+                if (!shouldValidate || !known.HasSources || axamlFiles.IsDefaultOrEmpty)
+                    return;
+
+                var keySet = new HashSet<string>(known.Keys, StringComparer.Ordinal);
+                foreach (var file in axamlFiles)
+                {
+                    foreach (var usage in file.Usages)
+                    {
+                        if (!keySet.Contains(usage.Key))
+                        {
+                            spc.ReportDiagnostic(
+                                new DiagnosticInfo(
+                                    "JLOC006",
+                                    usage.Span,
+                                    ImmutableArray.Create(usage.Key)
+                                ).ToDiagnostic()
+                            );
+                        }
+                    }
+                }
+            }
+        );
     }
 
     private static bool IsLocalizationFile(string path, Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptions options)

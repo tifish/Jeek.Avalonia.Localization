@@ -176,6 +176,50 @@ public interface ILocalizer
     }
 
     /// <summary>
+    /// Gets a pluralized localized string for the specified base key and count, resolving
+    /// <c>{key}.Zero</c> (when <paramref name="count"/> is 0), <c>{key}.One</c> (when |<paramref name="count"/>| is 1),
+    /// <c>{key}.Other</c>, and finally <paramref name="key"/>, then formats it with <paramref name="count"/>
+    /// as <c>{0}</c> followed by any additional <paramref name="args"/>.
+    /// </summary>
+    /// <param name="key">The base localization key.</param>
+    /// <param name="count">The item count used to select the plural form and passed as <c>{0}</c>.</param>
+    /// <param name="args">Optional additional format arguments (<c>{1}</c>, <c>{2}</c>, ...).</param>
+    /// <returns>The formatted localized string.</returns>
+    string GetPlural(string key, long count, params object?[] args)
+    {
+        string template;
+        if (count == 0 && TryGet($"{key}.Zero", out var zero))
+            template = zero;
+        else if ((count == 1 || count == -1) && TryGet($"{key}.One", out var one))
+            template = one;
+        else if (TryGet($"{key}.Other", out var other))
+            template = other;
+        else
+            template = Get(key);
+
+        object?[] formatArgs;
+        if (args.Length == 0)
+        {
+            formatArgs = [count];
+        }
+        else
+        {
+            formatArgs = new object?[args.Length + 1];
+            formatArgs[0] = count;
+            Array.Copy(args, 0, formatArgs, 1, args.Length);
+        }
+
+        try
+        {
+            return string.Format(CultureInfo.CurrentUICulture, template, formatArgs);
+        }
+        catch (FormatException)
+        {
+            return template;
+        }
+    }
+
+    /// <summary>
     /// Occurs when the active language changes.
     /// </summary>
     event EventHandler? LanguageChanged;

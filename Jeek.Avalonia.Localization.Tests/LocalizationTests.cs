@@ -477,6 +477,54 @@ public class LocalizationTests
         Assert.Throws<InvalidDataException>(() => new CsvLocalizer(Utf8Stream(",en\nK,\"unterminated")).Reload());
     }
 
+    [Fact]
+    public void GetPlural_SelectsZeroOneOtherAndBaseFallback()
+    {
+        var tsv = "\ten\tzh\n"
+            + "Item.Zero\tNo items\t没有项目\n"
+            + "Item.One\t{0} item\t{0} 个项目\n"
+            + "Item.Other\t{0:N0} items\t{0:N0} 个项目\n"
+            + "FolderFile.One\t{0} file in {1}\t{1} 中有 {0} 个文件\n"
+            + "FolderFile.Other\t{0} files in {1}\t{1} 中有 {0} 个文件\n"
+            + "Plain\tTotal: {0}\t总计：{0}\n";
+
+        var localizer = new TabLocalizer(Utf8Stream(tsv))
+        {
+            FallbackLanguage = "en",
+            Language = "en",
+        };
+
+        Assert.Equal("No items", localizer.GetPlural("Item", 0));
+        Assert.Equal("1 item", localizer.GetPlural("Item", 1));
+        Assert.Equal("-1 item", localizer.GetPlural("Item", -1));
+        Assert.Equal("1,234 items", localizer.GetPlural("Item", 1234));
+
+        // Additional arguments start at {1} with count at {0}; Zero falls back to Other when .Zero is absent.
+        Assert.Equal("0 files in Docs", localizer.GetPlural("FolderFile", 0, "Docs"));
+        Assert.Equal("1 file in Docs", localizer.GetPlural("FolderFile", 1, "Docs"));
+        Assert.Equal("5 files in Docs", localizer.GetPlural("FolderFile", 5, "Docs"));
+
+        // Falls back to base key when no plural suffixes exist.
+        Assert.Equal("Total: 7", localizer.GetPlural("Plain", 7));
+
+        // Missing key uses configured MissingKeyBehavior.
+        Assert.Equal("en:MissingPlural", localizer.GetPlural("MissingPlural", 3));
+
+        // Switch language & test static Localizer.GetPlural.
+        try
+        {
+            Localizer.SetLocalizer(localizer);
+            Localizer.Language = "zh";
+            Assert.Equal("没有项目", Localizer.GetPlural("Item", 0));
+            Assert.Equal("1,234 个项目", Localizer.GetPlural("Item", 1234));
+            Assert.Equal("Docs 中有 5 个文件", Localizer.GetPlural("FolderFile", 5, "Docs"));
+        }
+        finally
+        {
+            Localizer.SetLocalizer(new TestLocalizer());
+        }
+    }
+
     private sealed class InMemoryResourceManager(
         Dictionary<string, Dictionary<string, string>> resources
     ) : ResourceManager

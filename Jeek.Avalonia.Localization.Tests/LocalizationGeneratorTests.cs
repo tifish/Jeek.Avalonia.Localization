@@ -217,6 +217,104 @@ public class LocalizationGeneratorTests
         Assert.Single(diagResult.Diagnostics, d => d.Id == "JLOC004");
     }
 
+    [Fact]
+    public void ValidatesAxamlStaticKeys_AndSkipsDynamicAndCommentedReferences()
+    {
+        var tab = "\ten\tzh\n"
+            + "Welcome\tWelcome\t欢迎\n"
+            + "Greeting\tHello, {0}\t你好，{0}\n";
+
+        var axaml = """
+            <Window xmlns="https://github.com/avaloniaui" xmlns:l="using:Jeek.Avalonia.Localization">
+              <StackPanel>
+                <Label Content="{l:Localize Welcome}" />
+                <Label Content="{l:Localize Greeting, {Binding Name}}" />
+                <Label Content="{l:Localize Key=Welcome}" />
+                <Label Content="{l:Localize {Binding DynamicKey}}" />
+                <Label Content="{l:Localize {x:Static local:LocKeys.Welcome}}" />
+                <!-- <Label Content="{l:Localize CommentedMissing}" /> -->
+                <Label Content="{l:Localize MissingSimple}" />
+                <Label Content="{l:Localize MissingWithArg, {Binding Count}}" />
+                <Label Content="{l:Localize Arg0={Binding X}, Key=MissingNamed}" />
+                <Label>
+                  <Label.Content>
+                    <l:Localize Key="MissingElement" />
+                  </Label.Content>
+                </Label>
+                <Label>
+                  <Label.Content>
+                    <l:Localize Key="{Binding IgnoredElementBinding}" />
+                  </Label.Content>
+                </Label>
+              </StackPanel>
+            </Window>
+            """;
+
+        var result = RunGenerator(
+            [
+                new InMemoryAdditionalText("/app/Data/Languages.tab", tab),
+                new InMemoryAdditionalText("/app/Views/MainWindow.axaml", axaml),
+            ]
+        );
+
+        var missing = result.Diagnostics.Where(d => d.Id == "JLOC006").ToList();
+        Assert.Equal(4, missing.Count);
+        Assert.Contains(missing, d => d.GetMessage().Contains("MissingSimple"));
+        Assert.Contains(missing, d => d.GetMessage().Contains("MissingWithArg"));
+        Assert.Contains(missing, d => d.GetMessage().Contains("MissingNamed"));
+        Assert.Contains(missing, d => d.GetMessage().Contains("MissingElement"));
+        Assert.DoesNotContain(missing, d => d.GetMessage().Contains("CommentedMissing"));
+
+        // Can disable AXAML validation via MSBuild property
+        var disabled = RunGenerator(
+            [
+                new InMemoryAdditionalText("/app/Data/Languages.tab", tab),
+                new InMemoryAdditionalText("/app/Views/MainWindow.axaml", axaml),
+            ],
+            new Dictionary<string, string> { ["build_property.JeekLocalizationValidateXaml"] = "false" }
+        );
+        Assert.DoesNotContain(disabled.Diagnostics, d => d.Id == "JLOC006");
+    }
+
+    [Fact]
+    public void SupportsCustomCsvDelimiterProperty()
+    {
+        var semiCsv = ";en;zh\nGreet;\"Hello; {0}\";\"你好；{0}\"\n";
+        var result = RunGenerator(
+            [new InMemoryAdditionalText("/app/Languages.csv", semiCsv)],
+            new Dictionary<string, string> { ["build_property.JeekLocalizationCsvDelimiter"] = ";" }
+        );
+
+        Assert.Empty(result.Diagnostics);
+        var generated = Assert.Single(result.GeneratedTrees).GetText().ToString();
+        Assert.Contains("public const string Greet = \"Greet\";", generated);
+    }
+
+    [Fact]
+    public void IncrementalCaching_CachesAxamlScanWhenOnlyCSharpChanges()
+    {
+        var tab = new InMemoryAdditionalText("/app/Languages.tab", "\ten\tzh\nOk\tOK\t确定\n");
+        var axaml = new InMemoryAdditionalText("/app/MainWindow.axaml", "<Window><Label Content=\"{l:Localize Ok}\" /></Window>");
+        var generator = new LocalizationKeyGenerator().AsSourceGenerator();
+        var driver = CSharpGeneratorDriver.Create(
+            generators: [generator],
+            additionalTexts: [tab, axaml],
+            optionsProvider: new InMemoryAnalyzerConfigOptionsProvider([]),
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true)
+        );
+
+        var comp1 = CreateCompilation("class A {}");
+        driver = (CSharpGeneratorDriver)driver.RunGenerators(comp1);
+        var comp2 = comp1.AddSyntaxTrees(CSharpSyntaxTree.ParseText("class B {}"));
+        driver = (CSharpGeneratorDriver)driver.RunGenerators(comp2);
+
+        var runResult = driver.GetRunResult().Results[0];
+        Assert.All(
+            runResult.TrackedSteps[LocalizationKeyGenerator.AxamlStepName].SelectMany(s => s.Outputs),
+            output => Assert.Equal(IncrementalStepRunReason.Cached, output.Reason)
+        );
+    }
+
     private static GeneratorDriverRunResult RunGenerator(
         IEnumerable<AdditionalText> additionalTexts,
         Dictionary<string, string>? globalOptions = null)

@@ -17,7 +17,7 @@ Lightweight, **Native AOT-safe** string localization library for **Avalonia 12+*
 | Live XAML & code language switching | Yes | Restart / manual wrapper | Yes |
 | Single-file side-by-side TSV / CSV (`Languages.tab` / `.csv`) | Yes (also JSON & ResX) | Multi-file XML | Usually `.resx` or JSON |
 | Bundled incremental Source Generator (`LocKeys`) | Yes (~27ms on 1,500 keys) | `.Designer.cs` only | Separate package or none |
-| Compile-time missing translation & placeholder checks | Yes (`JLOC001–JLOC005`) | No | Rare |
+| Compile-time missing translation, placeholder & AXAML checks | Yes (`JLOC001–JLOC006`) | No | Rare |
 | MVVM framework dependency | None | None | ReactiveUI / Prism |
 
 ## Installation
@@ -33,7 +33,7 @@ Targets `net8.0`+ and Avalonia `12.x` (`[12.0.0, 13.0.0)`). The incremental sour
 - **Live language switching**: automatic UI-thread dispatch for XAML `{l:Localize}` bindings (static keys, dynamic keys, and parameterized format arguments) and `Localizer.LanguageChanged`.
 - **Four built-in localizers**: `TabLocalizer` (TSV file or stream), `CsvLocalizer` (RFC 4180 CSV file or stream, quoted/multiline-safe, customizable delimiter), `JsonLocalizer` (directory or stream, AOT-safe via `System.Text.Json` source generation), and `ResXLocalizer` (`ResourceManager`).
 - **Culture & per-key fallback**: BCP-47 hierarchy (for example, `zh-TW` → `zh` → `FallbackLanguage`).
-- **Safe formatting**: `Localizer.Get(key, args)` and interpolated `Localizer.Format($"{count:N0} items")` with automatic `FormatException` recovery.
+- **Safe formatting & plurals**: `Localizer.Get(key, args)`, interpolated `Localizer.Format($"{count:N0} items")`, and `Localizer.GetPlural(key, count)` (`.Zero` / `.One` / `.Other`) with automatic `FormatException` recovery.
 - **Language metadata & diagnostics**: `DisplayLanguages`, `AvailableLanguages` (`Code`, `NativeName`, `DisplayName`), `TryGet`, `MissingKey` event, and `MissingKeyBehavior`.
 - **Incremental source generator**: emits strongly-typed `LocKeys` constants with XML doc previews and reports duplicate keys, missing translations, and format placeholder mismatches at compile time.
 
@@ -141,6 +141,9 @@ var greeting = Localizer.Get("Greeting", "Alice");
 // Interpolated string lookup (looks up "{0:N0} items", falls back to formatting original template)
 var countText = Localizer.Format($"{count:N0} items");
 
+// Lightweight pluralization (resolves Item.Zero / Item.One / Item.Other -> Item, passing count as {0})
+var pluralText = Localizer.GetPlural("Item", count);
+
 if (Localizer.TryGet("OptionalKey", out var optional)) { ... }
 
 // Hot-reload after editing files
@@ -178,13 +181,16 @@ var text = Localizer.Get(LocKeys.Welcome);
   - `JeekLocalizationNamespace` (defaults to `RootNamespace`)
   - `JeekLocalizationClassName` (defaults to `LocKeys`)
   - `JeekLocalizationAccessibility` (`public` / `internal`)
+  - `JeekLocalizationValidateXaml` (`true` / `false`, validates static `{l:Localize Key}` usages across `.axaml` files automatically)
+  - `JeekLocalizationCsvDelimiter` (defaults to `,`, for example `;`)
   - `LocalizationSource` metadata on `AdditionalFiles` (`true` / `false`) for custom filenames.
 - **Compile-time diagnostics**:
-  - `JLOC001` (Error): Empty TSV file, missing language columns, or malformed JSON.
+  - `JLOC001` (Error): Empty TSV/CSV file, missing language columns, or malformed CSV/JSON.
   - `JLOC002` (Warning): Duplicate localization key.
   - `JLOC003` (Warning): Missing translation for a language.
   - `JLOC004` (Warning): Mismatched `string.Format` placeholders across languages.
   - `JLOC005` (Warning): Key-to-identifier collision (resolved with numeric suffix).
+  - `JLOC006` (Warning): Static localization key referenced in `.axaml` was not found in localization sources.
 
 ## Used in Production
 

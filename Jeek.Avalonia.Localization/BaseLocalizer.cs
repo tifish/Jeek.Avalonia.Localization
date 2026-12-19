@@ -430,6 +430,41 @@ public abstract class BaseLocalizer : ILocalizer, INotifyPropertyChanged
     }
 
     /// <inheritdoc />
+    public virtual string GetPlural(string key, long count, params object?[] args)
+    {
+        string template;
+        if (count == 0 && TryGet($"{key}.Zero", out var zero))
+            template = zero;
+        else if ((count == 1 || count == -1) && TryGet($"{key}.One", out var one))
+            template = one;
+        else if (TryGet($"{key}.Other", out var other))
+            template = other;
+        else
+            template = Get(key);
+
+        object?[] formatArgs;
+        if (args.Length == 0)
+        {
+            formatArgs = [count];
+        }
+        else
+        {
+            formatArgs = new object?[args.Length + 1];
+            formatArgs[0] = count;
+            Array.Copy(args, 0, formatArgs, 1, args.Length);
+        }
+
+        try
+        {
+            return string.Format(CurrentCulture, template, formatArgs);
+        }
+        catch (FormatException)
+        {
+            return template;
+        }
+    }
+
+    /// <inheritdoc />
     public event EventHandler? LanguageChanged;
 
     /// <summary>

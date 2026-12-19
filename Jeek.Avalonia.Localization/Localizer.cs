@@ -133,6 +133,20 @@ public static class Localizer
     }
 
     /// <summary>
+    /// Gets a pluralized localized string for the specified base key and count, resolving
+    /// <c>{key}.Zero</c>, <c>{key}.One</c>, <c>{key}.Other</c>, and finally <paramref name="key"/>,
+    /// formatting with <paramref name="count"/> as <c>{0}</c> followed by any additional <paramref name="args"/>.
+    /// </summary>
+    /// <param name="key">The base localization key.</param>
+    /// <param name="count">The item count used to select the plural form and passed as <c>{0}</c>.</param>
+    /// <param name="args">Optional additional format arguments (<c>{1}</c>, <c>{2}</c>, ...).</param>
+    /// <returns>The formatted localized string.</returns>
+    public static string GetPlural(string key, long count, params object?[] args)
+    {
+        return _localizer.GetPlural(key, count, args);
+    }
+
+    /// <summary>
     /// Occurs when the active language changes or when a new localizer is installed via <see cref="SetLocalizer"/>.
     /// </summary>
     public static event EventHandler? LanguageChanged
