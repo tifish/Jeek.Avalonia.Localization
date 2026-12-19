@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
-    <Version>12.4.0</Version>
+    <Version>12.5.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>
@@ -16,12 +16,12 @@
     <Description>
       Avalonia string localization support.
       - Switch language at runtime with culture and per-key fallback.
-      - Built-in JSON (AOT-safe), TSV (Tab), and ResX localizers with stream support.
+      - Built-in JSON (AOT-safe), TSV (Tab), CSV (RFC 4180), and ResX localizers with stream support.
       - Simple interface, simple implementation, dynamic XAML keys, and parameterized XAML formatting.
       - Interpolated string formatting via Format($"...") with safe fallback.
       - Incremental Roslyn source generator for strongly-typed keys and compile-time checks.
     </Description>
-    <PackageTags>avalonia;avaloniaui;avalonia12;localization;i18n;l10n;multilingual;nativeaot;aot;source-generator;tsv;json;resx</PackageTags>
+    <PackageTags>avalonia;avaloniaui;avalonia12;localization;i18n;l10n;multilingual;nativeaot;aot;source-generator;tsv;csv;json;resx</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/tifish/Jeek.Avalonia.Localization</PackageProjectUrl>

@@ -175,6 +175,48 @@ public class LocalizationGeneratorTests
         );
     }
 
+    [Fact]
+    public void GeneratesStronglyTypedKeys_FromCsvFile()
+    {
+        var csv = ",en,zh\r\n"
+            + "Greeting,\"Hello, {0}!\",\"你好，{0}！\"\r\n"
+            + "Quote,\"Say \"\"Hi\"\"\",\"说 \"\"嗨\"\"\"\r\n"
+            + "MultiLine,\"Line 1\r\nLine 2\",\"第一行\n第二行\"\r\n";
+
+        var result = RunGenerator(
+            [new InMemoryAdditionalText("/app/Data/Languages.csv", csv)],
+            new Dictionary<string, string> { ["build_property.RootNamespace"] = "CsvApp" }
+        );
+
+        Assert.Empty(result.Diagnostics);
+        var generated = Assert.Single(result.GeneratedTrees).GetText().ToString();
+        Assert.Contains("namespace CsvApp;", generated);
+        Assert.Contains("/// <summary>Hello, {0}!</summary>", generated);
+        Assert.Contains("public const string Greeting = \"Greeting\";", generated);
+        Assert.Contains("public const string Quote = \"Quote\";", generated);
+        Assert.Contains("public const string MultiLine = \"MultiLine\";", generated);
+    }
+
+    [Fact]
+    public void ReportsCsvErrorsAndDiagnostics()
+    {
+        var badCsv = ",en,zh\nBroken,\"unterminated\n";
+        var badResult = RunGenerator([new InMemoryAdditionalText("/app/Languages.csv", badCsv)]);
+        var err = Assert.Single(badResult.Diagnostics);
+        Assert.Equal("JLOC001", err.Id);
+        Assert.Equal(DiagnosticSeverity.Error, err.Severity);
+
+        var diagCsv = ",en,zh\n"
+            + "Dup,One,一\n"
+            + "Dup,Two,二\n"
+            + "Missing,OnlyEn,\n"
+            + "BadFmt,\"Hello, {0} {1}\",\"你好 {0}\"\n";
+        var diagResult = RunGenerator([new InMemoryAdditionalText("/app/Languages.csv", diagCsv)]);
+        Assert.Single(diagResult.Diagnostics, d => d.Id == "JLOC002");
+        Assert.Single(diagResult.Diagnostics, d => d.Id == "JLOC003");
+        Assert.Single(diagResult.Diagnostics, d => d.Id == "JLOC004");
+    }
+
     private static GeneratorDriverRunResult RunGenerator(
         IEnumerable<AdditionalText> additionalTexts,
         Dictionary<string, string>? globalOptions = null)

@@ -437,6 +437,46 @@ public class LocalizationTests
         }
     }
 
+    [Fact]
+    public void CsvLocalizer_SupportsRfc4180QuotedMultilineDelimiterAndFallback()
+    {
+        var csv = "\uFEFF,en,zh,zh-TW\r\n"
+            + "Greeting,\"Hello, {0}!\",\"你好，{0}！\",\r\n"
+            + "Quote,\"Say \"\"Hi\"\"\",\"说 \"\"嗨\"\"\",\r\n"
+            + "MultiLine,\"Line 1\r\nLine 2\",\"第一行\n第二行\",\r\n"
+            + "EscapedNl,A\\nB,甲\\n乙,\r\n"
+            + "OnlyEn,Fallback Only,,\r\n"
+            + "en,English,英文,英文\r\n"
+            + "zh,Chinese,中文,簡體中文\r\n"
+            + "zh-TW,Traditional Chinese,繁体中文,繁體中文\r\n";
+
+        var localizer = new CsvLocalizer(Utf8Stream(csv))
+        {
+            FallbackLanguage = "en",
+            Language = "zh-TW",
+        };
+
+        Assert.Equal("zh-TW", localizer.Language);
+        Assert.Equal("你好，Alice！", localizer.Get("Greeting", "Alice")); // zh-TW -> zh fallback
+        Assert.Equal("Say \"Hi\"", new CsvLocalizer(Utf8Stream(csv)) { Language = "en" }.Get("Quote"));
+        Assert.Equal("说 \"嗨\"", localizer.Get("Quote"));
+        Assert.Equal("第一行\n第二行", localizer.Get("MultiLine"));
+        Assert.Equal("甲\n乙", localizer.Get("EscapedNl"));
+        Assert.Equal("Fallback Only", localizer.Get("OnlyEn")); // zh-TW -> zh -> en fallback
+
+        localizer.Language = "en";
+        Assert.Equal("Line 1\r\nLine 2", localizer.Get("MultiLine"));
+
+        // Custom semicolon delimiter
+        var semiCsv = ";en;zh\nKey;\"Hello; world\";\"你好；世界\"\n";
+        var semiLocalizer = new CsvLocalizer(Utf8Stream(semiCsv), delimiter: ';') { Language = "zh" };
+        Assert.Equal("你好；世界", semiLocalizer.Get("Key"));
+
+        // Invalid / empty CSV throws InvalidDataException
+        Assert.Throws<InvalidDataException>(() => new CsvLocalizer(Utf8Stream("")).Reload());
+        Assert.Throws<InvalidDataException>(() => new CsvLocalizer(Utf8Stream(",en\nK,\"unterminated")).Reload());
+    }
+
     private sealed class InMemoryResourceManager(
         Dictionary<string, Dictionary<string, string>> resources
     ) : ResourceManager

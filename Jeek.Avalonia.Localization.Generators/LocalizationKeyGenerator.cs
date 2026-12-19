@@ -32,7 +32,7 @@ internal readonly record struct LocalizationModel(
 );
 
 /// <summary>
-/// Incremental source generator that reads <c>Languages.tab</c> and <c>Languages/*.json</c>
+/// Incremental source generator that reads <c>Languages.tab</c>, <c>Languages.csv</c>, and <c>Languages/*.json</c>
 /// additional files, emits strongly-typed localization key constants, and reports duplicate keys,
 /// missing translations, placeholder mismatches, and identifier collisions at compile time.
 /// </summary>
@@ -41,7 +41,7 @@ public sealed class LocalizationKeyGenerator : IIncrementalGenerator
 {
     internal const string ParseStepName = "JeekLocalization_Parse";
     internal const string ModelStepName = "JeekLocalization_Model";
-    internal const string GeneratorVersion = "12.4.0";
+    internal const string GeneratorVersion = "12.5.0";
 
     private static readonly HashSet<string> ReservedObjectMemberNames = new(StringComparer.Ordinal)
     {
@@ -116,9 +116,11 @@ public sealed class LocalizationKeyGenerator : IIncrementalGenerator
             .Select(static (item, _) =>
             {
                 var file = item!.Value;
-                return file.Path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
-                    ? LocalizationParser.ParseJson(file.Path, file.Content)
-                    : LocalizationParser.ParseTab(file.Path, file.Content);
+                if (file.Path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                    return LocalizationParser.ParseJson(file.Path, file.Content);
+                if (file.Path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+                    return LocalizationParser.ParseCsv(file.Path, file.Content);
+                return LocalizationParser.ParseTab(file.Path, file.Content);
             })
             .WithTrackingName(ParseStepName);
 
@@ -151,7 +153,8 @@ public sealed class LocalizationKeyGenerator : IIncrementalGenerator
         }
 
         var fileName = Path.GetFileName(path);
-        if (string.Equals(fileName, "Languages.tab", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(fileName, "Languages.tab", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fileName, "Languages.csv", StringComparison.OrdinalIgnoreCase))
             return true;
 
         if (fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))

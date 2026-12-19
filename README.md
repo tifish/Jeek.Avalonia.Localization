@@ -7,7 +7,7 @@
 
 English | [简体中文](https://github.com/tifish/Jeek.Avalonia.Localization/blob/main/README.zh-CN.md)
 
-Lightweight, **Native AOT-safe** string localization library for **Avalonia 12+** with live runtime language switching, built-in **TSV / JSON / ResX** localizers, and a bundled **incremental Roslyn source generator**.
+Lightweight, **Native AOT-safe** string localization library for **Avalonia 12+** with live runtime language switching, built-in **TSV / CSV / JSON / ResX** localizers, and a bundled **incremental Roslyn source generator**.
 
 ## Why Jeek.Avalonia.Localization?
 
@@ -15,7 +15,7 @@ Lightweight, **Native AOT-safe** string localization library for **Avalonia 12+*
 | :--- | :---: | :---: | :---: |
 | Avalonia 12+ & Native AOT / Trimming safe | Yes (zero reflection) | Partial (satellite DLLs) | Varies |
 | Live XAML & code language switching | Yes | Restart / manual wrapper | Yes |
-| Single-file side-by-side TSV (`Languages.tab`) | Yes (also JSON & ResX) | Multi-file XML | Usually `.resx` or JSON |
+| Single-file side-by-side TSV / CSV (`Languages.tab` / `.csv`) | Yes (also JSON & ResX) | Multi-file XML | Usually `.resx` or JSON |
 | Bundled incremental Source Generator (`LocKeys`) | Yes (~27ms on 1,500 keys) | `.Designer.cs` only | Separate package or none |
 | Compile-time missing translation & placeholder checks | Yes (`JLOC001–JLOC005`) | No | Rare |
 | MVVM framework dependency | None | None | ReactiveUI / Prism |
@@ -31,7 +31,7 @@ Targets `net8.0`+ and Avalonia `12.x` (`[12.0.0, 13.0.0)`). The incremental sour
 ## Features
 
 - **Live language switching**: automatic UI-thread dispatch for XAML `{l:Localize}` bindings (static keys, dynamic keys, and parameterized format arguments) and `Localizer.LanguageChanged`.
-- **Three built-in localizers**: `TabLocalizer` (TSV file or stream), `JsonLocalizer` (directory or stream, AOT-safe via `System.Text.Json` source generation), and `ResXLocalizer` (`ResourceManager`).
+- **Four built-in localizers**: `TabLocalizer` (TSV file or stream), `CsvLocalizer` (RFC 4180 CSV file or stream, quoted/multiline-safe, customizable delimiter), `JsonLocalizer` (directory or stream, AOT-safe via `System.Text.Json` source generation), and `ResXLocalizer` (`ResourceManager`).
 - **Culture & per-key fallback**: BCP-47 hierarchy (for example, `zh-TW` → `zh` → `FallbackLanguage`).
 - **Safe formatting**: `Localizer.Get(key, args)` and interpolated `Localizer.Format($"{count:N0} items")` with automatic `FormatException` recovery.
 - **Language metadata & diagnostics**: `DisplayLanguages`, `AvailableLanguages` (`Code`, `NativeName`, `DisplayName`), `TryGet`, `MissingKey` event, and `MissingKeyBehavior`.
@@ -51,7 +51,17 @@ en	English	英语
 zh	Chinese	中文
 ```
 
-**Option B — JSON directory (`Languages/en.json`, `Languages/zh.json`)**:
+**Option B — Single-file CSV (`Languages.csv`)** (RFC 4180, opens directly in Excel / Google Sheets):
+
+```csv
+,en,zh
+Welcome,"Welcome to Avalonia!","欢迎使用 Avalonia！"
+Greeting,"Hello, {0}!","你好，{0}！"
+en,English,英语
+zh,Chinese,中文
+```
+
+**Option C — JSON directory (`Languages/en.json`, `Languages/zh.json`)**:
 
 ```json
 {
@@ -65,10 +75,11 @@ zh	Chinese	中文
 ### 2. Configure a localizer
 
 ```csharp
-// TSV file (defaults to AppDomain.CurrentDomain.BaseDirectory/Languages.tab)
+// TSV or CSV file (defaults to BaseDirectory/Languages.tab or Languages.csv)
 Localizer.SetLocalizer(new TabLocalizer());
+Localizer.SetLocalizer(new CsvLocalizer()); // optional custom delimiter: new CsvLocalizer(delimiter: ';')
 
-// TSV or JSON from embedded resources / streams (single-file & Native AOT friendly)
+// TSV, CSV, or JSON from embedded resources / streams (single-file & Native AOT friendly)
 Localizer.SetLocalizer(new TabLocalizer(
     () => assembly.GetManifestResourceStream("MyApp.Languages.tab")!));
 
@@ -146,12 +157,13 @@ if (Localizer.Current is BaseLocalizer baseLocalizer)
 
 ### 5. Strongly-typed keys (optional source generator)
 
-Add `Languages.tab` or `Languages/*.json` as `AdditionalFiles` in your `.csproj`:
+Add `Languages.tab`, `Languages.csv`, or `Languages/*.json` as `AdditionalFiles` in your `.csproj`:
 
 ```xml
 <ItemGroup>
   <AdditionalFiles Include="..\bin\Data\Languages.tab" Link="Data\Languages.tab" />
-  <!-- Or JSON files: <AdditionalFiles Include="Languages\*.json" /> -->
+  <!-- Or CSV:  <AdditionalFiles Include="Languages.csv" /> -->
+  <!-- Or JSON: <AdditionalFiles Include="Languages\*.json" /> -->
 </ItemGroup>
 ```
 

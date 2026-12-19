@@ -7,6 +7,7 @@ namespace Jeek.Avalonia.Localization.Generators;
 internal enum LocalizationFileKind
 {
     Tab,
+    Csv,
     Json,
 }
 
@@ -106,6 +107,240 @@ internal static class LocalizationParser
             entries.ToImmutable(),
             diagnostics.ToImmutable()
         );
+    }
+
+    public static ParsedLocalizationFile ParseCsv(string filePath, string content, char delimiter = ',')
+    {
+        var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>();
+        var entries = ImmutableArray.CreateBuilder<RawTranslationEntry>();
+
+        if (content.Length > 0 && content[0] == '\uFEFF')
+            content = content.Substring(1);
+
+        var rows = new List<(int Line, List<string> Fields)>();
+        if (!TryParseCsvRows(content, delimiter, rows, out var errorMessage, out var errorLine, out var errorCol))
+        {
+            diagnostics.Add(new DiagnosticInfo(
+                "JLOC001",
+                new SourceSpanInfo(filePath, errorLine, errorCol, errorCol + 1),
+                ImmutableArray.Create($"Invalid CSV in '{Path.GetFileName(filePath)}': {errorMessage}")
+            ));
+            return new ParsedLocalizationFile(
+                filePath,
+                LocalizationFileKind.Csv,
+                EquatableArray<string>.Empty,
+                EquatableArray<RawTranslationEntry>.Empty,
+                diagnostics.ToImmutable()
+            );
+        }
+
+        if (rows.Count == 0 || rows[0].Fields.Count == 0)
+        {
+            diagnostics.Add(new DiagnosticInfo(
+                "JLOC001",
+                new SourceSpanInfo(filePath, 0, 0, 0),
+                ImmutableArray.Create($"Localization file '{Path.GetFileName(filePath)}' is empty.")
+            ));
+            return new ParsedLocalizationFile(
+                filePath,
+                LocalizationFileKind.Csv,
+                EquatableArray<string>.Empty,
+                EquatableArray<RawTranslationEntry>.Empty,
+                diagnostics.ToImmutable()
+            );
+        }
+
+        var headers = rows[0].Fields;
+        if (headers.Count < 2)
+        {
+            diagnostics.Add(new DiagnosticInfo(
+                "JLOC001",
+                new SourceSpanInfo(filePath, rows[0].Line, 0, headers[0].Length),
+                ImmutableArray.Create($"Localization file '{Path.GetFileName(filePath)}' must declare at least one language column.")
+            ));
+            return new ParsedLocalizationFile(
+                filePath,
+                LocalizationFileKind.Csv,
+                EquatableArray<string>.Empty,
+                EquatableArray<RawTranslationEntry>.Empty,
+                diagnostics.ToImmutable()
+            );
+        }
+
+        var languages = ImmutableArray.CreateBuilder<string>(headers.Count - 1);
+        for (var i = 1; i < headers.Count; i++)
+            languages.Add(headers[i].Trim());
+
+        var langCount = languages.Count;
+        for (var r = 1; r < rows.Count; r++)
+        {
+            var (lineIndex, fields) = rows[r];
+            if (fields.Count == 0 || string.IsNullOrEmpty(fields[0]))
+                continue;
+
+            var key = fields[0];
+            var values = ImmutableArray.CreateBuilder<string>(langCount);
+            for (var c = 0; c < langCount; c++)
+                values.Add(c + 1 < fields.Count ? fields[c + 1] : "");
+
+            entries.Add(new RawTranslationEntry(
+                key,
+                values.ToImmutable(),
+                new SourceSpanInfo(filePath, lineIndex, 0, key.Length)
+            ));
+        }
+
+        return new ParsedLocalizationFile(
+            filePath,
+            LocalizationFileKind.Csv,
+            languages.ToImmutable(),
+            entries.ToImmutable(),
+            diagnostics.ToImmutable()
+        );
+    }
+
+    private static bool TryParseCsvRows(
+        string content,
+        char delimiter,
+        List<(int Line, List<string> Fields)> rows,
+        out string error,
+        out int errorLine,
+        out int errorCol)
+    {
+        error = "";
+        errorLine = 0;
+        errorCol = 0;
+
+        if (content.Length == 0)
+            return true;
+
+        var currentRow = new List<string>();
+        var field = new StringBuilder();
+        var i = 0;
+        var line = 0;
+        var col = 0;
+        var rowStartLine = 0;
+
+        char Advance()
+        {
+            var ch = content[i++];
+            if (ch == '\n')
+            {
+                line++;
+                col = 0;
+            }
+            else
+            {
+                col++;
+            }
+
+            return ch;
+        }
+
+        static bool IsBlank(List<string> fields)
+        {
+            for (var k = 0; k < fields.Count; k++)
+            {
+                if (!string.IsNullOrWhiteSpace(fields[k]))
+                    return false;
+            }
+
+            return true;
+        }
+
+        while (i < content.Length)
+        {
+            if (currentRow.Count == 0)
+                rowStartLine = line;
+
+            field.Clear();
+            if (content[i] == '"')
+            {
+                var quoteLine = line;
+                var quoteCol = col;
+                Advance();
+                var closed = false;
+                while (i < content.Length)
+                {
+                    var ch = Advance();
+                    if (ch == '"')
+                    {
+                        if (i < content.Length && content[i] == '"')
+                        {
+                            field.Append('"');
+                            Advance();
+                        }
+                        else
+                        {
+                            closed = true;
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        field.Append(ch);
+                    }
+                }
+
+                if (!closed)
+                {
+                    error = "Unterminated quoted field.";
+                    errorLine = quoteLine;
+                    errorCol = quoteCol;
+                    return false;
+                }
+
+                currentRow.Add(field.ToString());
+
+                while (i < content.Length && content[i] != delimiter && content[i] != '\r' && content[i] != '\n')
+                {
+                    if (!char.IsWhiteSpace(content[i]))
+                    {
+                        error = $"Unexpected character '{content[i]}' after closing quote.";
+                        errorLine = line;
+                        errorCol = col;
+                        return false;
+                    }
+
+                    Advance();
+                }
+            }
+            else
+            {
+                while (i < content.Length && content[i] != delimiter && content[i] != '\r' && content[i] != '\n')
+                    field.Append(Advance());
+
+                currentRow.Add(field.ToString());
+            }
+
+            if (i < content.Length && content[i] == delimiter)
+            {
+                Advance();
+                if (i == content.Length)
+                    currentRow.Add("");
+                continue;
+            }
+
+            if (i < content.Length && content[i] == '\r')
+            {
+                Advance();
+                if (i < content.Length && content[i] == '\n')
+                    Advance();
+            }
+            else if (i < content.Length && content[i] == '\n')
+            {
+                Advance();
+            }
+
+            if (!IsBlank(currentRow))
+                rows.Add((rowStartLine, currentRow));
+            currentRow = new List<string>();
+        }
+
+        if (currentRow.Count > 0 && !IsBlank(currentRow))
+            rows.Add((rowStartLine, currentRow));
+
+        return true;
     }
 
     public static ParsedLocalizationFile ParseJson(string filePath, string content)
