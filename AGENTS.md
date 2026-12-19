@@ -1,4 +1,4 @@
 # AGENTS.md
 
-- This is an open-source project. Commit messages and code comments should be written in English.
-- If you need to compile and validate, but the program is running, just kill the process directly.
+- Use English for code comments.
+- If you need to compile and validate while the program is running, kill the process directly.
