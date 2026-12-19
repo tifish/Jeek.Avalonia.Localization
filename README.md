@@ -5,6 +5,8 @@
 [![Publish to NuGet](https://github.com/tifish/Jeek.Avalonia.Localization/actions/workflows/publish.yml/badge.svg)](https://github.com/tifish/Jeek.Avalonia.Localization/actions/workflows/publish.yml)
 [![License](https://img.shields.io/github/license/tifish/Jeek.Avalonia.Localization?style=flat-square)](https://www.apache.org/licenses/LICENSE-2.0)
 
+English | [简体中文](README.zh-CN.md)
+
 Lightweight, **Native AOT-safe** string localization library for **Avalonia 12+** with live runtime language switching, built-in **TSV / JSON / ResX** localizers, and a bundled **incremental Roslyn source generator**.
 
 ## Why Jeek.Avalonia.Localization?
